@@ -1,0 +1,38 @@
+{
+ "root": "experiments/runs/capacity/capacity-phase-1",
+ "created_utc": "2026-12-05T23:50:23.121276+00:00",
+ "n_files": 6,
+ "total_bytes": 77656655,
+ "files": {
+  "E1R/requests.jsonl": {
+   "sha256": "6b2eb418e62aa11efedda029c8bec7092a40e414d8c75b6208a36f7dab29b3f6",
+   "bytes": 36327422,
+   "lines": 34041
+  },
+  "E1R/session1.log": {
+   "sha256": "88c4c79c9a5aac6dfdfdcfc3f75e12aafa787332027eb9a5c179d3af748efe74",
+   "bytes": 1711,
+   "lines": 23
+  },
+  "E1R/trials.jsonl": {
+   "sha256": "091bdde66fe465c10239ecf13dbbe366c9f7f3101721d4e2a411b31f4f7c9565",
+   "bytes": 9073,
+   "lines": 21
+  },
+  "E1R/warmup.jsonl": {
+   "sha256": "575950a4106bf77cb3e92edbb96e295900f50565742961be7d8e600045eed3be",
+   "bytes": 41317429,
+   "lines": 34041
+  },
+  "ledger.json": {
+   "sha256": "216e6624aae48a89a8a96102903972c6c68fef452104d1b98cbdd271d8d9de0a",
+   "bytes": 496,
+   "lines": null
+  },
+  "preflight-2026-12-05.json": {
+   "sha256": "02d6bc12c707ac3c888b95af7113d5285ba6e04062bc90cca966e1eb235f6836",
+   "bytes": 524,
+   "lines": null
+  }
+ }
+}

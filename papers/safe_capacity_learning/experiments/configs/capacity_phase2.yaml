@@ -1,0 +1,98 @@
+# Capacity phase 2: realistic gateway workloads from an EC2 client.
+# Protocol: docs/REVISED_EXPERIMENT_PROTOCOL.md. Pre-registration: docs/REVISED_PREREGISTRATION.md.
+#
+# APPROVED by the project owner in chat ("Revised Research Execution Plan: EC2 Migration and
+# Realistic Workload Experiments", received 2026-12-05 ~23:40 UTC): EC2 migration approved, stages
+# C-F to proceed when validation gates pass, existing campaign ceilings retained with phase-1
+# consumption counted. slc.capacity.realistic re-reads this file before every window; setting
+# approved: false stops the campaign at the next window boundary.
+campaign: capacity-phase-2
+approval:
+  approved: true
+  approved_by: project owner (chat approval of the revised research execution plan)
+  approved_utc: "2026-12-05T23:47:46Z"
+  scope: [C, D, E, F]          # smoke runs under C. The phase-1 burst campaign is NOT in scope and is never resumed.
+
+account: "751605536513"
+source_region: us-east-1
+model_id: us.amazon.nova-micro-v1:0
+identity: null                 # on EC2: instance role (no profile, no long-lived keys)
+expected_role: slc-capacity-ec2-client   # least-privilege inline policy = docs/research_iam_policy.json
+applied_quotas:                # re-verified by every stage preflight
+  tpm: 8000000
+  rpm: 4000
+  model_tokens_per_day: 5760000000
+  cross_model_tokens_per_day: 150000000
+pricing_usd_per_million: {input: 0.035, output: 0.14}
+cloudwatch_usd_per_metric: 0.00001
+
+# Ceilings retained from the approved capacity campaign; phase-1 usage counts against them.
+proposed_caps:
+  cost_usd: 8.0                # Bedrock + CloudWatch
+  tokens_total: 95000000
+  tokens_per_utc_day: 60000000
+  requests_total: 360000
+ec2_caps:
+  cost_usd: 5.0
+  runtime_h: 12
+carryover:                     # capacity-phase-1 ledger at the pause (2026-12-05 22:42 UTC)
+  from_campaign: capacity-phase-1
+  requests: 68082
+  input_tokens: 11601408
+  output_tokens: 3084682
+  cost_usd: 0.83790476
+  by_utc_day: {"2026-12-05": 14686090}
+
+safety:
+  min_cross_model_headroom_tokens: 30000000   # rolling 24 h account usage + stage estimate must stay 30M below 150M
+  overload_share: 0.05         # a client stops dispatching if >5% of requests finished in the last 30 s were 429/503
+  stop_on: [daily_quota_exhausted, AccessDeniedException, UnrecognizedClientException, ExpiredTokenException]
+
+slo:                           # pre-registered SLO for goodput (docs/REVISED_PREREGISTRATION.md §4)
+  short: {ttft_ms: 1000, e2e_ms: 4000}
+  long:  {ttft_ms: 2000, e2e_ms: 15000}
+
+gates:                         # calibration advancement (C); client-side items also gate D-F windows
+  max_transport_share: 0.005
+  max_lateness_p99_ms: 50
+  max_rate_error: 0.03
+  max_cpu_util: 0.70
+  max_429_share: 0.01
+  max_503_share: 0.01
+
+plan:
+  cycle_s: 120                 # each window starts on a minute boundary divisible by the cycle
+  C:
+    levels: [1, 2, 4, 8, 12, 16]
+    duration_s: {"1": 60, "2": 60, "4": 60, "8": 60, default: 90}
+    max_tokens: 1024
+  D:
+    cycle_s: 180
+    duration_s: 120
+    reps: 2
+    seed: 20261208
+    mean_fraction_of_operating: 0.5   # 8 RPS mean if 16 RPS passes calibration
+    max_tokens: 1024
+    long_max_tokens: 1024
+    p_long: 0.2
+    burst_every_s: 15
+    burst_span_s: 0.5
+    sin_amplitude: 0.75
+    sin_period_s: 60
+    long_every_s: 15
+  E:
+    duration_s: 90
+    blocks: 8
+    seed: 20261209
+    arms: {R1: 128, R2: 4096, R3: 10000}
+  F:
+    duration_s: 90
+    reps: 8
+    seed: 20261210
+    foreground: {rate: 4, max_tokens: 128}
+    max_background_rps: 12       # scaled down if the operating level is below 16 RPS
+    background:
+      B0: null
+      B1: {shape: poisson, rate: 4, max_tokens: 1024}
+      B2: {shape: poisson, rate: 12, max_tokens: 10000}
+      B3: {shape: segments, segments: [[15, 0, 1024], [15, 4, 10000], [15, 8, 1024], [15, 12, 10000], [15, 8, 1024], [15, 4, 10000]]}

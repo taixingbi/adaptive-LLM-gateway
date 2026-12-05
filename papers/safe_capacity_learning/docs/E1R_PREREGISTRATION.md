@@ -146,3 +146,19 @@ Every deviation is logged here with time (EST), reason and whether it came befor
 | Not replicated | The window-2 association was not reproduced at this power. Report the CI, and keep the window-2 finding labeled exploratory. |
 | Practically null | Any effect is below 0.1 pp averaged over bursts under these conditions. |
 | R2 between R1 and R3 (trend test) | Consistent with dose-response in max_tokens. E1-D separates max_tokens from aggregate reservation. |
+
+---
+
+## Addendum, 2026-12-05 18:53 EST (23:53 UTC): E1-R discontinued
+
+Session 1 ran blocks 1–7 (21 trials) from 22:00 to 22:42 UTC on 2026-12-05, then was paused.
+
+**Why it was paused.** Blocks 3, 5, 6 and 7 were invalid under §5: more than 5% of their treatment requests got client `EndpointConnectionError`, up to 1,386 of 1,521 in one trial. That is more invalid blocks than the 3 replacement blocks. The failures were on the client side (the Mac, the home router or NAT, connection management, or the network path). The exact cause was not established.
+
+**Owner decision.** After the pause, the owner decided not to resume E1-R. The 1,521-request burst design is reclassified as *extreme stress characterization*. The confirmatory analysis in §6 will not be run. No hypothesis is tested on these data.
+
+**Data seen.** Treatment capacity-503 counts per R3 trial were 31, 1, 0, 0, 0, 0, 0 (of 1,521). R1 and R2 had none.
+
+**What replaces it.** The research continues with a new protocol and pre-registration (`REVISED_EXPERIMENT_PROTOCOL.md`, `REVISED_PREREGISTRATION.md`). These data are not pooled with it.
+
+Raw data: `experiments/runs/capacity/capacity-phase-1/` (read-only), manifest `experiments/evidence/capacity_phase1_manifest.json`.
