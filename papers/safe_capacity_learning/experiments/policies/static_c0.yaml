@@ -1,0 +1,6 @@
+name: static_c0
+controller: static
+budget: 100000
+gateway_policy: slo-aware        # same per-request bands; fixed C
+platform_tpm_budget: 100000
+reset_adaptive: false

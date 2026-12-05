@@ -1,0 +1,92 @@
+# E1 — token reservation characterisation. Pre-declared 2026-12-04, before
+# any E1 measurement. Changing a value after real runs exist creates a new
+# campaign and a row in docs/RESERVATION_RESEARCH_PLAN.md "Deviations".
+
+target:
+  region: us-east-2
+  model_id: us.amazon.nova-micro-v1:0      # US cross-region inference profile
+  api: converse_stream                     # streaming, for TTFT
+  inference_config: {temperature: 0.0, topP: 1.0}
+  burndown_rate: 1.0                       # AWS default for models not listed; Nova Micro is not listed (verify in E0)
+
+quota_assumptions:
+  # NOT verified: E0 (2026-12-04, account 751605536513, us-east-2) saw the
+  # applied Nova Micro quotas change within minutes during account
+  # verification: first 8M TPM / 400 RPM (not adjustable) / 207.36M TPD,
+  # then 0 / 0 / 0, while calls succeeded. AWS defaults: 8M / 4,000 / 5.76B.
+  # Cross-model tokens/day (L-E3F10727) read 150M both times (default 700M).
+  # Planning uses the first non-zero reading; the runner refuses until a
+  # stable, behaviour-consistent reading is recorded here with verified: true.
+  verified: false
+  tpm: 8000000
+  rpm: 400
+  tokens_per_day: 150000000    # binding: cross-model daily cap, not the per-model value
+
+pricing_assumptions:
+  # VERIFIED 2026-12-04 (E0): aws pricing get-products, us-east-2, on-demand:
+  # USE2-NovaMicro-input-tokens $0.000035/1K, USE2-NovaMicro-output-tokens
+  # $0.00014/1K, cache write $0.00/1K, cache read $0.00000875/1K. USD per 1M:
+  verified: true
+  input_per_million: 0.035
+  output_per_million: 0.14
+
+prompt:
+  family: bounded_list_v1
+  target_input_tokens: 500
+  target_output_tokens: 100
+  n_prompts: 16          # distinct deterministic prompts, cycled identically in every treatment
+
+treatments:               # nominal reservation = input + max_tokens (~500 input)
+  E1-A: {max_tokens: 128}
+  E1-B: {max_tokens: 512}
+  E1-C: {max_tokens: 1024}
+  E1-D: {max_tokens: 4096}
+
+design:
+  repetitions: 5
+  run_duration_s: 240
+  warmup_s: 30              # excluded from metrics
+  cooldown_s: 120           # idle between runs to drain quota-window carry-over
+  block_order_seed: 20261204
+  arrival_seed: 7
+  # Open-loop arrival-rate sweep, as fractions of the VERIFIED RPM quota.
+  # Revised 2026-12-04 after E0 (see protocol deviations): at RPM <= 400 the
+  # 500-token E1 cannot approach TPM, so E1 is the LOW-PRESSURE CONTROL for
+  # latency/TTFT vs max_tokens: one low and one high level. The quota-pressure
+  # test is E1-L (reservation_e1_long.yaml).
+  rate_sweep:
+    process: poisson
+    rpm_fraction_of_quota: [0.25, 0.8]
+  # Closed-loop concurrency sweep: concurrency = ceil(lambda x L) from the
+  # observed latency, with an independent arrival-rate cap at the same rate.
+  concurrency_sweep:
+    rpm_fraction_of_quota: [0.25, 0.8]
+    planned_latency_s: 1.2      # replaced by smoke-observed mean duration before the formal run
+  client:
+    max_workers: 256         # thread pool; dispatch lag is recorded and checked
+    sdk_retries: 0           # botocore retries disabled; every attempt is visible
+    connect_timeout_s: 5
+    read_timeout_s: 60
+
+validity:
+  max_truncation_rate: 0.01          # stop_reason == max_tokens; groups must stay below
+  max_output_mean_gap_tokens: 10     # |mean output tokens| difference vs E1-A
+  max_dispatch_lag_p99_ms: 250       # open-loop schedule must actually be met
+  # A load level counts as reservation-sensitive only if one of these holds:
+  sensitivity:
+    window_test:   {min_reserved_to_quota: 1.0, max_consumed_to_quota: 0.5}
+    bucket_test:   {min_consumed_to_quota: 0.8, min_outstanding_gap_to_quota: 0.05}
+
+guardrails:
+  max_requests_per_run: 20000
+  max_requests_per_campaign: 400000
+  max_reserved_tokens_per_run: 300000000
+  max_estimated_cost_usd_per_run: 3.0
+  max_estimated_cost_usd_per_campaign: 60.0
+  max_run_duration_s: 600
+  max_daily_tokens_fraction: 0.5      # never plan more than half of the verified TPD in one day
+  emergency_stop_file: experiments/runs/reservation/STOP
+  stop_on_daily_quota: true
+  # A ThrottlingException is a measurement, not a failure: it is recorded and
+  # NOT retried. The run aborts only if throttling exceeds this for 60 s:
+  abort_if_throttle_rate_over: 0.9

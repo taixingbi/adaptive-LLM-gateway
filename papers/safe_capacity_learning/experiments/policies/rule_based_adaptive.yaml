@@ -1,0 +1,7 @@
+name: rule_based_adaptive
+controller: rule_based          # multiplicative increase/decrease (original paper controller)
+gateway_policy: adaptive-slo
+platform_tpm_budget: 100000     # C0
+alpha: 0.15
+beta: 0.7
+reset_adaptive: true            # C_hat(0) = C0 every repetition

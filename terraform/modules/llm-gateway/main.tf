@@ -77,6 +77,16 @@ variable "adaptive_window_s" {
   type    = number
   default = 15
 }
+variable "bedrock_region" {
+  description = "Bedrock runtime region. Empty = same region as the gateway (original setup)."
+  type        = string
+  default     = ""
+}
+variable "bandit_seed" {
+  description = "Policy seed for the bandit-slo learning controller."
+  type        = number
+  default     = 0
+}
 
 variable "tags" {
   type    = map(string)
@@ -362,7 +372,9 @@ resource "aws_ecs_task_definition" "this" {
       { name = "RUN_ID", value = var.run_id },
       { name = "ADAPTIVE_ALPHA", value = tostring(var.adaptive_alpha) },
       { name = "ADAPTIVE_BETA", value = tostring(var.adaptive_beta) },
-      { name = "ADAPTIVE_WINDOW_S", value = tostring(var.adaptive_window_s) }
+      { name = "ADAPTIVE_WINDOW_S", value = tostring(var.adaptive_window_s) },
+      { name = "BEDROCK_REGION", value = var.bedrock_region },
+      { name = "BANDIT_SEED", value = tostring(var.bandit_seed) }
     ]
     logConfiguration = {
       logDriver = "awslogs"

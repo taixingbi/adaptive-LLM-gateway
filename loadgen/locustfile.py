@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import time
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from locust import HttpUser, events, task
 from traffic import burst_multiplier
 
 ROOT = Path(__file__).resolve().parent
+SEGMENT_TICK_S = 5.0
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 _tenant_index = 0
 _TEST_START: float | None = None
@@ -87,9 +89,42 @@ class TenantUser(HttpUser):
         self._url = f"{self.host.rstrip('/')}/v1/infer"
         self._profile = _PROFILES[_tenant_index % len(_PROFILES)]
         _tenant_index += 1
+        seed = _SCENARIO.get("workload_seed", 0)
+        self._rng = random.Random(f"{seed}:{self._profile['tenant_id']}")
+
+    # -- segment schedules (papers/safe_capacity_learning) -------------------
+    # A scenario with "segments" carries per-segment, per-tenant RPM and token
+    # sizes. Without "segments" every method below falls through to the
+    # original phases / token_phases behaviour.
+    def _segment(self) -> dict | None:
+        segments = _SCENARIO.get("segments") or []
+        elapsed = _elapsed_s()
+        for seg in segments:
+            if float(seg["start_s"]) <= elapsed < float(seg["end_s"]):
+                return seg
+        return None
 
     def wait_time(self) -> float:
+        if _SCENARIO.get("segments"):
+            # Poll at most every SEGMENT_TICK_S so rate changes are picked up;
+            # thin sends in infer() to keep the expected per-tenant RPM.
+            seg = self._segment()
+            rpm = float((seg or {}).get("tenant_rpm", {}).get(self._profile["tenant_id"], 0.0))
+            if rpm <= 0:
+                return SEGMENT_TICK_S
+            return min(60.0 / rpm, SEGMENT_TICK_S) * self._rng.expovariate(1.0)
         return 60.0 / max(self._effective_rpm(), 0.05)
+
+    def _segment_should_send(self, seg: dict | None) -> bool:
+        if seg is None:
+            return False
+        rpm = float(seg.get("tenant_rpm", {}).get(self._profile["tenant_id"], 0.0))
+        if rpm <= 0:
+            return False
+        interval = 60.0 / rpm
+        if interval <= SEGMENT_TICK_S:
+            return True
+        return self._rng.random() < SEGMENT_TICK_S / interval
 
     def _effective_rpm(self) -> float:
         rpm = float(self._profile["rpm"])
@@ -124,9 +159,13 @@ class TenantUser(HttpUser):
 
     @task
     def infer(self) -> None:
-        prompt_class = self._prompt_class()
+        segments = bool(_SCENARIO.get("segments"))
+        seg = self._segment() if segments else None
+        if segments and not self._segment_should_send(seg):
+            return
+        prompt_class = seg["prompt_class"] if seg else self._prompt_class()
         spec = dict(PROMPTS[prompt_class])
-        phase = self._prompt_phase()
+        phase = seg if seg else self._prompt_phase()
         if phase:
             if phase.get("input_tokens") is not None:
                 spec["input_tokens"] = int(phase["input_tokens"])

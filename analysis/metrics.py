@@ -16,7 +16,12 @@ def load_events(path: Path) -> list[dict]:
             continue
         for line in file.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                events.append(json.loads(line))
+                event = json.loads(line)
+                # Controller decision records share the S3 prefix with request
+                # events; they are not requests. Older runs have no record_type.
+                if event.get("record_type", "request") != "request":
+                    continue
+                events.append(event)
     return events
 
 

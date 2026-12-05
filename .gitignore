@@ -20,3 +20,12 @@ dist/
 analysis/out/
 analysis/result/
 analysis/.mplconfig/
+
+# papers/safe_capacity_learning: raw runs are large; sim outputs are not results.
+papers/safe_capacity_learning/experiments/runs/
+papers/safe_capacity_learning/experiments/summaries/sim/
+papers/safe_capacity_learning/experiments/plots/sim/
+papers/safe_capacity_learning/experiments/plots/.mplconfig/
+papers/safe_capacity_learning/experiments/summaries/reservation/synthetic/
+papers/safe_capacity_learning/experiments/plots/reservation/synthetic/
+papers/safe_capacity_learning/experiments/plots/reservation/**/.mplconfig/

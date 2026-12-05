@@ -65,6 +65,16 @@ variable "adaptive_window_s" {
   type    = number
   default = 15
 }
+variable "bedrock_region" {
+  description = "Bedrock runtime region. Empty = same region as the gateway (original setup)."
+  type        = string
+  default     = ""
+}
+variable "bandit_seed" {
+  description = "Policy seed for the bandit-slo learning controller."
+  type        = number
+  default     = 0
+}
 variable "apps" {
   type = list(object({
     app_id         = string
@@ -90,6 +100,8 @@ module "platform" {
   adaptive_alpha      = var.adaptive_alpha
   adaptive_beta       = var.adaptive_beta
   adaptive_window_s   = var.adaptive_window_s
+  bedrock_region      = var.bedrock_region
+  bandit_seed         = var.bandit_seed
   cpu                 = 512
   memory              = 1024
 }

@@ -2,6 +2,11 @@
 
 Artifact for the IEEE BigData 2026 paper of the same name.
 
+This repo is a platform shared by several studies. Follow-on work lives under `papers/`;
+see [papers/safe_capacity_learning](papers/safe_capacity_learning/README.md) for the
+safe learning-based capacity controller extension. Everything below describes the
+BigData 2026 paper.
+
 A managed LLM gateway sits in front of an **elastic** provider (here, AWS Bedrock).
 A static token budget C is either too small — it sheds healthy traffic — or too
 large — it cannot contract when the provider tightens. This repo is a real

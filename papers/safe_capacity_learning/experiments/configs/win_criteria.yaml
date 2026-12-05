@@ -1,0 +1,21 @@
+# Pre-declared criteria for "the learning controller wins" on a workload.
+# Comparison is safe_contextual_bandit vs rule_based_adaptive, same workload
+# seeds, means over repetitions. ALL must hold. Higher reward alone is not a win.
+reference_policy: rule_based_adaptive
+candidate_policy: safe_contextual_bandit
+criteria:
+  faster_adaptation:
+    metric: mean_time_to_cover_demand_s
+    rule: candidate <= reference * 0.8        # at least 20% faster
+  goodput_not_worse:
+    metric: effective_slo_goodput
+    rule: candidate >= reference - 0.02       # absolute
+  p1_tail_not_worse:
+    metric: p1_p99_ttft_ms
+    rule: candidate <= reference * 1.10
+  provider_429_not_worse:
+    metric: provider_429_rate_forwarded
+    rule: candidate <= reference + 0.002      # absolute
+  no_safety_violations:
+    metric: safety_violations
+    rule: candidate == 0

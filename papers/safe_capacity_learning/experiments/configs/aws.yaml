@@ -1,0 +1,17 @@
+# Real-Bedrock settings for this study. Runner refuses to execute if these
+# differ from what the preflight observed.
+bedrock_region: us-east-2
+model_id: us.amazon.nova-micro-v1:0     # US cross-region inference profile. Never amazon.nova-micro-v1:0 here.
+gateway_region: us-east-1               # existing dev stack (API Gateway, ECS, Redis, S3)
+terraform_dir: terraform/envs/dev
+ecs_cluster: bedrock-platform-dev-llm
+ecs_service: llm-gateway
+quota_codes:
+  tokens_per_day: L-D2912E70
+  cris_tokens_per_minute: L-DC7FF66C
+  cris_requests_per_minute: L-3F110E0F
+guardrails:
+  preflight_max_age_h: 6
+  max_tokens_per_run: 60000000          # refuse a single run whose estimate exceeds this
+  max_tokens_per_invocation: 400000000  # refuse a whole command whose estimate exceeds this
+  abort_on_daily_quota: true            # never retry "Too many tokens per day"

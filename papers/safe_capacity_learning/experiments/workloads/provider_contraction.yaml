@@ -1,0 +1,16 @@
+name: provider_contraction
+family: provider_contraction
+description: >
+  Original paper shape. C_hat reset to C0; sustained 500 RPM short-prompt
+  demand lets the controller climb; independent background load hits the
+  same Bedrock backend 360-600 s (bypassing the gateway), then stops.
+  Measures contraction and recovery.
+duration_s: 900
+segments:
+  - {name: climb,    start_s: 0,   end_s: 360, rpm: 500, input_tokens: 500, max_tokens: 64}
+  - {name: pressure, start_s: 360, end_s: 600, rpm: 500, input_tokens: 500, max_tokens: 64}
+  - {name: recover,  start_s: 600, end_s: 900, rpm: 500, input_tokens: 500, max_tokens: 64}
+background:
+  # AWS: 8 direct Bedrock workers with long prompts (original setting).
+  # Simulator: sim_tpm is chosen so the hidden provider is overloaded.
+  - {start_s: 360, end_s: 600, sim_tpm: 3000000, concurrency: 8, prompt_class: long, max_tokens: 256}

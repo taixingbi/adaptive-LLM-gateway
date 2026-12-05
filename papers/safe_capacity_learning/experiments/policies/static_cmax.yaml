@@ -1,0 +1,6 @@
+name: static_cmax
+controller: static
+budget: 2000000
+gateway_policy: slo-aware
+platform_tpm_budget: 2000000
+reset_adaptive: false

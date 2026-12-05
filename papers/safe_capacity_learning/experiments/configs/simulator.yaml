@@ -1,0 +1,19 @@
+# Offline simulator (dry-run validation only; NOT evidence for the paper).
+# Provider headroom is hidden from every controller. Values are stylised,
+# not calibrated to Bedrock; see RESULTS_SCHEMA.md "simulator caveats".
+provider:
+  headroom_tpm: 3000000          # hidden provider capacity H (tokens/min, rolling 60 s)
+  throttle_slope: 3.0            # p(429) = clip(slope * (util - 1), 0, max_throttle_p)
+  max_throttle_p: 0.9
+  base_5xx_p: 0.0005
+  ttft_base_ms: 220.0
+  ttft_ms_per_input_token: 0.05
+  ttft_congestion_knee: 0.8      # util above which TTFT inflates
+  ttft_congestion_gain: 2.0
+  ttft_lognormal_sigma: 0.25
+  output_fraction: [0.6, 1.0]    # actual output tokens = U(lo, hi) * max_tokens
+  decode_tokens_per_s: 200.0
+gateway:
+  queue_poll_s: 0.1              # gateway polls every 50 ms; coarser here for speed
+  estimated_backend_ttft_ms: 400.0
+  tenant_weight_sum: 190

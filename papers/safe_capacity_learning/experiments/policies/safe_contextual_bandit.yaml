@@ -1,0 +1,6 @@
+name: safe_contextual_bandit
+controller: bandit
+gateway_policy: bandit-slo
+platform_tpm_budget: 100000     # C0
+reset_adaptive: true            # C_hat(0) = C0 and a fresh model every repetition
+warm_start: null                # primary arm is cold: learns online within the run

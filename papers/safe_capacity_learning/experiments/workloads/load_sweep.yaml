@@ -1,0 +1,14 @@
+name: load_sweep
+family: load_sweep
+description: >
+  Offered load rises in steps relative to C0 within one run (50 -> 150% of
+  C0, 120 s each), long prompts as in the original sweep. Characterises
+  backend headroom. The original paper ran each load level as a separate
+  run (experiments/load_sweep.yaml); that file is untouched.
+duration_s: 600
+segments:
+  - {name: load50,  start_s: 0,   end_s: 120, load_pct_of_c0: 50,  input_tokens: 8217, max_tokens: 1024}
+  - {name: load80,  start_s: 120, end_s: 240, load_pct_of_c0: 80,  input_tokens: 8217, max_tokens: 1024}
+  - {name: load100, start_s: 240, end_s: 360, load_pct_of_c0: 100, input_tokens: 8217, max_tokens: 1024}
+  - {name: load120, start_s: 360, end_s: 480, load_pct_of_c0: 120, input_tokens: 8217, max_tokens: 1024}
+  - {name: load150, start_s: 480, end_s: 600, load_pct_of_c0: 150, input_tokens: 8217, max_tokens: 1024}

@@ -1,0 +1,40 @@
+# E1-L — paired-burst reservation probe with timing sweep.
+# Status: design approved for offline validation (2026-12-04, E0.1).
+# NOT approved for execution. Code: slc/reservation/probe.py.
+status: design-approved-not-executed
+
+hypotheses:
+  H0: reservation has no measurable effect (quota charged final consumption only)
+  H1: reservation held while in flight; unused tokens replenished at completion (AWS wording)
+  H2_bucket: unused tokens return tau seconds after completion (alternative, NOT documented)
+  H2_window: reservations count against a fixed wall-clock minute (alternative, NOT documented)
+
+trial:
+  conditioner_max_tokens: {M_lo: 128, M_hi: 10000}   # 10K = documented Nova Micro max output; calibration checks 10,001 is rejected
+  probe_max_tokens: 128
+  target_output_tokens: 100
+  # One probe delay per trial (separate matched trials; probes never interfere).
+  # Delays are seconds after the LAST conditioner completed (observed).
+  probe_delays: [during, 0, 1, 5, 15, 30, 60]
+  alignment: conditioner burst starts 1 s after a wall-clock minute boundary
+  cooldown_s: 150
+  order: M_lo / M_hi randomized within each (delay, rep) pair; delay order randomized per day
+  repetitions: 5                                      # 7 delays x 2 arms x 5 = 70 trials
+
+validity:                                             # a trial is excluded (and reported) if any fails
+  max_dispatch_spread_fraction_of_duration: 0.25      # burst must be dispatched well inside one request duration
+  conditioner_self_throttle_max: 0.05                 # M_lo arm conditioners must not throttle
+  output_mean_gap_tokens: 10                          # M_hi vs M_lo actual output
+  unknown_throttle_cause_max: 0.10                    # above this, the trial is "cause unknown"
+  rpm_cause_in_control_arm: 0                         # any RPM-cause throttle in the M_lo arm flags the design
+
+resolve_after_calibration:
+  inputs: [measured request duration p50/p95 at the chosen input length, measured dispatch spread, verified quotas]
+  objective: max min pairwise discriminability across hypotheses, then fewest tokens
+
+# Simulated candidates (2026-12-04). Not final: depend on unverified quotas and
+# unmeasured durations.
+candidates:
+  rpm400_dur2s_spread0.5s:  {input_tokens: 21000, n_conditioner: 260, n_probe: 40, tokens_total_M: 443, cost_usd: 15.73, days: 7}
+  rpm4000_dur2s_spread0.5s: {input_tokens: 1000, n_conditioner: 1400, n_probe: 1040, tokens_total_M: 188, cost_usd: 8.37, days: 3}
+  rpm4000_dur5s_spread3s:   {input_tokens: 1500, n_conditioner: 800, n_probe: 1640, tokens_total_M: 273, cost_usd: 11.36, days: 4}

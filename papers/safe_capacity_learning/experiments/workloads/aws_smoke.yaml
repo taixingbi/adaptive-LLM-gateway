@@ -1,0 +1,8 @@
+name: aws_smoke
+family: smoke
+description: >
+  Smallest real-Bedrock check of the whole path (not a paper workload):
+  2 minutes, 20 RPM, short prompts. About 40 requests and 25k tokens.
+duration_s: 120
+segments:
+  - {name: smoke, start_s: 0, end_s: 120, rpm: 20, input_tokens: 500, max_tokens: 64}

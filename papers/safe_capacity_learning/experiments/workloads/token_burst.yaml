@@ -1,0 +1,10 @@
+name: token_burst
+family: token_burst
+description: >
+  Original paper Table IV shape. Request rate constant (500 RPM); token size
+  jumps 10x for 120-300 s. Token-pressure shock without request-count shock.
+duration_s: 480
+segments:
+  - {name: normal,   start_s: 0,   end_s: 120, rpm: 500, input_tokens: 500,  max_tokens: 64}
+  - {name: burst,    start_s: 120, end_s: 300, rpm: 500, input_tokens: 5000, max_tokens: 256}
+  - {name: recovery, start_s: 300, end_s: 480, rpm: 500, input_tokens: 500,  max_tokens: 64}

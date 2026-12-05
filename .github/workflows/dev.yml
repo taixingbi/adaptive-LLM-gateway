@@ -58,6 +58,9 @@ jobs:
           ALPHA=0.15
           BETA=0.7
           WINDOW=15
+          BUDGET=100000
+          BEDROCK_REGION=""
+          BANDIT_SEED=0
           if [ -n "$TD" ] && [ "$TD" != "None" ]; then
             LIVE_POLICY=$(aws ecs describe-task-definition --task-definition "$TD" --region "$REGION" --query 'taskDefinition.containerDefinitions[0].environment[?name==`ADMISSION_POLICY`].value' --output text)
             LIVE_RUN=$(aws ecs describe-task-definition --task-definition "$TD" --region "$REGION" --query 'taskDefinition.containerDefinitions[0].environment[?name==`RUN_ID`].value' --output text)
@@ -69,14 +72,23 @@ jobs:
             [ -n "$LIVE_ALPHA" ] && [ "$LIVE_ALPHA" != "None" ] && ALPHA="$LIVE_ALPHA"
             [ -n "$LIVE_BETA" ] && [ "$LIVE_BETA" != "None" ] && BETA="$LIVE_BETA"
             [ -n "$LIVE_WINDOW" ] && [ "$LIVE_WINDOW" != "None" ] && WINDOW="$LIVE_WINDOW"
+            LIVE_BUDGET=$(aws ecs describe-task-definition --task-definition "$TD" --region "$REGION" --query 'taskDefinition.containerDefinitions[0].environment[?name==`PLATFORM_TPM_BUDGET`].value' --output text)
+            LIVE_BEDROCK_REGION=$(aws ecs describe-task-definition --task-definition "$TD" --region "$REGION" --query 'taskDefinition.containerDefinitions[0].environment[?name==`BEDROCK_REGION`].value' --output text)
+            LIVE_BANDIT_SEED=$(aws ecs describe-task-definition --task-definition "$TD" --region "$REGION" --query 'taskDefinition.containerDefinitions[0].environment[?name==`BANDIT_SEED`].value' --output text)
+            [ -n "$LIVE_BUDGET" ] && [ "$LIVE_BUDGET" != "None" ] && BUDGET="$LIVE_BUDGET"
+            [ -n "$LIVE_BEDROCK_REGION" ] && [ "$LIVE_BEDROCK_REGION" != "None" ] && BEDROCK_REGION="$LIVE_BEDROCK_REGION"
+            [ -n "$LIVE_BANDIT_SEED" ] && [ "$LIVE_BANDIT_SEED" != "None" ] && BANDIT_SEED="$LIVE_BANDIT_SEED"
           fi
-          echo "Preserving admission_policy=$POLICY run_id=$RUN_ID alpha=$ALPHA beta=$BETA window=$WINDOW"
+          echo "Preserving admission_policy=$POLICY run_id=$RUN_ID alpha=$ALPHA beta=$BETA window=$WINDOW budget=$BUDGET bedrock_region=$BEDROCK_REGION bandit_seed=$BANDIT_SEED"
           terraform apply -input=false -auto-approve \
             -var="admission_policy=${POLICY}" \
             -var="run_id=${RUN_ID}" \
             -var="adaptive_alpha=${ALPHA}" \
             -var="adaptive_beta=${BETA}" \
-            -var="adaptive_window_s=${WINDOW}"
+            -var="adaptive_window_s=${WINDOW}" \
+            -var="platform_tpm_budget=${BUDGET}" \
+            -var="bedrock_region=${BEDROCK_REGION}" \
+            -var="bandit_seed=${BANDIT_SEED}"
 
       - name: Login to ECR
         uses: aws-actions/amazon-ecr-login@v2

@@ -1,0 +1,12 @@
+# Secondary arm (pre-declared). Model pre-trained in the simulator on
+# stochastic_nonstationary with training seeds disjoint from evaluation
+# seeds, then continues learning online. C_hat still restarts at C0.
+name: safe_contextual_bandit_warm
+controller: bandit
+gateway_policy: bandit-slo
+platform_tpm_budget: 100000
+reset_adaptive: true
+warm_start:
+  workload: stochastic_nonstationary
+  train_seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+  policy_seed: 9001

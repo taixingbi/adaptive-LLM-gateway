@@ -1,0 +1,23 @@
+name: stochastic_nonstationary
+family: stochastic_nonstationary
+description: >
+  Every U(30, 60) s a new regime is sampled from the workload seed: arrival
+  rate, token size, P1/P2/P3 mix, and hot tenants. Provider-pressure windows
+  are sampled from a separate stream of the same seed. The schedule depends
+  only on the workload seed, never on the controller or its seed.
+duration_s: 900
+stochastic:
+  regime_length_s: [30, 60]
+  rpm: [100, 900]
+  token_classes:
+    - {input_tokens: 500,  max_tokens: 64,  p: 0.5}
+    - {input_tokens: 2000, max_tokens: 128, p: 0.3}
+    - {input_tokens: 5000, max_tokens: 256, p: 0.2}
+  tier_multiplier: [0.5, 2.0]
+  hot_tenant_prob: 0.3
+  hot_tenants: [1, 3]
+  hot_multiplier: [3, 10]
+  background:
+    prob: 0.2
+    sim_tpm: [1500000, 3500000]
+    tpm_per_worker: 200000

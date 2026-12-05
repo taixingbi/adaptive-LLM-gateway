@@ -13,6 +13,10 @@ from fastapi.responses import JSONResponse
 
 from app.admission.base import Decision, RequestContext, get_policy
 from app.adaptive_capacity import AdaptiveCapacity
+from app.capacity.controllers import BanditConfig
+from app.capacity.reward import RewardWeights
+from app.capacity.shield import ShieldConfig
+from app.learned_capacity import LearnedCapacity
 from app.auth import assert_model_allowed, caller_arn_from_headers
 from app.bedrock import converse_stream
 from app.config import get_settings
@@ -31,10 +35,31 @@ settings = get_settings()
 model_map = load_model_map(settings.model_map_json)
 policy = get_policy(settings.admission_policy)
 USE_BUCKETS = policy.name == "token-bucket"
-USE_ADAPTIVE = policy.name == "adaptive-slo"
+USE_ADAPTIVE = policy.name in {"adaptive-slo", "bandit-slo"}
 counters: QuotaCounters = build_counters(settings.redis_url)
+
+session = boto3.Session(region_name=settings.aws_region)
+dynamodb = session.resource("dynamodb")
+apps_table = dynamodb.Table(settings.apps_table)
+rate_table = dynamodb.Table(settings.rate_limits_table)
+tenants_table = dynamodb.Table(settings.tenants_table)
+BEDROCK_REGION = settings.bedrock_region or settings.aws_region
+bedrock = session.client("bedrock-runtime", region_name=BEDROCK_REGION)
+cloudwatch = session.client("cloudwatch")
+s3 = session.client("s3")
+results = ResultWriter(s3, settings.results_bucket, settings.run_id)
+
+
+def _log_controller_decision(record: dict[str, Any]) -> None:
+    results.write({"run_id": settings.run_id, "policy": policy.name, **record})
+
+
+def _json_setting(raw: str) -> dict | None:
+    return json.loads(raw) if raw else None
+
+
 adaptive: AdaptiveCapacity | None = None
-if USE_ADAPTIVE:
+if policy.name == "adaptive-slo":
     adaptive = AdaptiveCapacity(
         counters.store,
         c0=settings.platform_tpm_budget,
@@ -45,16 +70,20 @@ if USE_ADAPTIVE:
         c_max=settings.adaptive_c_max,
         slo_fail_threshold=settings.adaptive_slo_fail_threshold,
     )
-
-session = boto3.Session(region_name=settings.aws_region)
-dynamodb = session.resource("dynamodb")
-apps_table = dynamodb.Table(settings.apps_table)
-rate_table = dynamodb.Table(settings.rate_limits_table)
-tenants_table = dynamodb.Table(settings.tenants_table)
-bedrock = session.client("bedrock-runtime")
-cloudwatch = session.client("cloudwatch")
-s3 = session.client("s3")
-results = ResultWriter(s3, settings.results_bucket, settings.run_id)
+    adaptive.on_decision = _log_controller_decision
+elif policy.name == "bandit-slo":
+    adaptive = LearnedCapacity(
+        counters.store,
+        c0=settings.platform_tpm_budget,
+        window_s=settings.adaptive_window_s,
+        c_min=settings.adaptive_c_min,
+        c_max=settings.adaptive_c_max,
+        seed=settings.bandit_seed,
+        bandit_config=BanditConfig.from_dict(_json_setting(settings.bandit_config_json)),
+        shield_config=ShieldConfig.from_dict(_json_setting(settings.bandit_shield_json)),
+        reward_weights=RewardWeights.from_dict(_json_setting(settings.bandit_reward_weights_json)),
+        on_decision=_log_controller_decision,
+    )
 
 PROMPT_CLASSES = {
     "short": {"input_tokens": 284, "max_tokens": 64},
@@ -69,6 +98,8 @@ def health() -> dict[str, str]:
         "status": "ok",
         "policy": policy.name,
         "platform_tpm_budget": str(settings.platform_tpm_budget),
+        "bedrock_region": BEDROCK_REGION,
+        "experiment_model_id": settings.experiment_model_id,
     }
     if adaptive is not None:
         _attach_adaptive(payload, stringify=True)
@@ -76,11 +107,21 @@ def health() -> dict[str, str]:
 
 
 @app.post("/v1/admin/reset-adaptive")
-def reset_adaptive() -> JSONResponse:
-    """Experiment-only: flush AIMD state so Ĉ(0) = C0 before a cold-start run."""
+def reset_adaptive(payload: dict[str, Any] | None = None) -> JSONResponse:
+    """Experiment-only: flush controller state so C_hat(0) = C0 before a cold-start run.
+
+    For bandit-slo an optional {"warm_state": {...}} loads a pre-trained model
+    (C_hat still restarts at C0); without it the model starts fresh.
+    """
     if adaptive is None:
-        raise HTTPException(status_code=400, detail="admission_policy is not adaptive-slo")
-    capacity = adaptive.reset(settings.platform_tpm_budget)
+        raise HTTPException(status_code=400, detail="admission_policy is not adaptive-slo or bandit-slo")
+    warm_state = (payload or {}).get("warm_state")
+    if isinstance(adaptive, LearnedCapacity):
+        capacity = adaptive.reset(settings.platform_tpm_budget, warm_state=warm_state)
+    else:
+        if warm_state:
+            raise HTTPException(status_code=400, detail="warm_state is only valid for bandit-slo")
+        capacity = adaptive.reset(settings.platform_tpm_budget)
     snap = adaptive.snapshot()
     return JSONResponse(
         {
@@ -88,8 +129,17 @@ def reset_adaptive() -> JSONResponse:
             "adaptive_capacity": capacity,
             "adaptive_last_action": snap.last_action,
             "platform_tpm_budget": settings.platform_tpm_budget,
+            "controller": adaptive.controller_name,
         }
     )
+
+
+@app.get("/v1/admin/controller-state")
+def controller_state() -> JSONResponse:
+    """Experiment-only: export the bandit model after a run (for warm starts)."""
+    if not isinstance(adaptive, LearnedCapacity):
+        raise HTTPException(status_code=400, detail="admission_policy is not bandit-slo")
+    return JSONResponse({"controller": adaptive.controller_name, "state": adaptive.export_state()})
 
 
 @app.post("/v1/converse")
@@ -199,7 +249,11 @@ async def infer(payload: dict[str, Any]) -> JSONResponse:
         "slo_met": False,
         "bedrock_429": False,
         "bedrock_5xx": False,
+        "bedrock_error_code": None,
+        "daily_quota_exhausted": False,
         "platform_tpm_budget": platform_budget,
+        "bedrock_region": BEDROCK_REGION,
+        "model_id": settings.experiment_model_id,
     }
     _attach_adaptive(event)
 
@@ -208,7 +262,14 @@ async def infer(payload: dict[str, Any]) -> JSONResponse:
         event["finish_ts"] = time.time()
         event["e2e_ms"] = (event["finish_ts"] - arrival_ts) * 1000
         if adaptive is not None:
-            adaptive.observe(admitted=False, slo_met=None, bedrock_429=False)
+            adaptive.observe(
+                admitted=False,
+                slo_met=None,
+                bedrock_429=False,
+                tier=tenant["tier"],
+                estimated_tokens=estimated_tokens,
+                queue_ms=queue_ms,
+            )
         results.write(event)
         status_code = 429 if decision.action == "REJECT" else 503
         return JSONResponse(status_code=status_code, content=event)
@@ -244,6 +305,8 @@ async def infer(payload: dict[str, Any]) -> JSONResponse:
             "e2e_ms": stream.e2e_ms + queue_ms,
             "bedrock_429": stream.bedrock_429,
             "bedrock_5xx": stream.bedrock_5xx,
+            "bedrock_error_code": stream.error_code,
+            "daily_quota_exhausted": stream.daily_quota_exhausted,
         }
     )
     ttft_for_slo = (stream.ttft_ms or stream.e2e_ms) + queue_ms
@@ -257,6 +320,10 @@ async def infer(payload: dict[str, Any]) -> JSONResponse:
             bedrock_429=bool(stream.bedrock_429),
             bedrock_5xx=bool(stream.bedrock_5xx),
             ttft_ms=stream.ttft_ms,
+            tier=tenant["tier"],
+            estimated_tokens=estimated_tokens,
+            consumed_tokens=int(event["input_tokens"] or 0) + int(event["output_tokens"] or 0),
+            queue_ms=queue_ms,
         )
         _attach_adaptive(event)
     results.write(event)

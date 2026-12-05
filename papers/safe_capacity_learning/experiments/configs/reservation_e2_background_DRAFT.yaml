@@ -1,0 +1,26 @@
+# DRAFT for Stage D (E2). Not runnable until E1 has been evaluated and E2 is
+# approved. Background client = slc.reservation.client driven by
+# schedule.segmented_schedule; it bypasses the gateway and shares the quota
+# pool. Its schedule, max_tokens and labels are written only to the
+# orchestrator's ground-truth log, never to the gateway or its controller.
+status: draft
+duration_s: 900
+input_tokens: 500
+target_output_tokens: 100           # all groups: comparable actual output lengths
+groups:
+  B0: []                            # no background
+  B1: [{start_s: 0, end_s: 900, rpm_fraction: 0.4, max_tokens: 128}]
+  B2: [{start_s: 0, end_s: 900, rpm_fraction: 0.4, max_tokens: 4096}]
+  B3:                               # changing max_tokens, fixed rate
+    - {start_s: 0,   end_s: 300, rpm_fraction: 0.4, max_tokens: 128}
+    - {start_s: 300, end_s: 600, rpm_fraction: 0.4, max_tokens: 4096}
+    - {start_s: 600, end_s: 900, rpm_fraction: 0.4, max_tokens: 1024}
+  B4:                               # changing rate, fixed max_tokens
+    - {start_s: 0,   end_s: 300, rpm_fraction: 0.2, max_tokens: 1024}
+    - {start_s: 300, end_s: 600, rpm_fraction: 0.6, max_tokens: 1024}
+    - {start_s: 600, end_s: 900, rpm_fraction: 0.3, max_tokens: 1024}
+  B5:                               # both change
+    - {start_s: 0,   end_s: 300, rpm_fraction: 0.2, max_tokens: 4096}
+    - {start_s: 300, end_s: 600, rpm_fraction: 0.6, max_tokens: 128}
+    - {start_s: 600, end_s: 900, rpm_fraction: 0.4, max_tokens: 4096}
+# rpm_fraction is of the VERIFIED account RPM quota, minus the foreground share.

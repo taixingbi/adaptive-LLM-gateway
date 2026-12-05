@@ -1,0 +1,21 @@
+# Shared capacity bounds and controller knobs. Mirrors gateway/app/capacity/defaults.py.
+bounds:
+  c0: 100000
+  c_min: 50000
+  c_max: 2000000
+control_window_s: 15
+rule_based_adaptive:
+  # Multiplicative increase / multiplicative decrease. Not AIMD.
+  alpha: 0.15   # healthy:  C <- min(Cmax, 1.15 * C)
+  beta: 0.7     # 429/5xx:  C <- max(Cmin, 0.70 * C)
+safe_contextual_bandit:
+  algorithm: linucb_disjoint
+  actions: [0.60, 0.80, 0.90, 1.00, 1.05, 1.15, 1.30]
+  ucb_alpha: 0.5
+  ridge_lambda: 1.0
+  min_offered_for_update: 5
+shield:
+  max_429_rate: 0.01          # forwarded-request 429 rate that forces contraction
+  max_5xx_rate: 0.05
+  contract_multiplier: 0.7    # equals rule-based beta
+  block_increase_on_any_pressure: true

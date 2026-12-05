@@ -24,6 +24,7 @@ class CounterStore(Protocol):
     def incr_many(self, ops: list[tuple[str, int, int]]) -> None: ...
     def get_raw(self, key: str) -> str | None: ...
     def set_raw(self, key: str, value: str, ttl_s: int = 120) -> None: ...
+    def set_raw_nx(self, key: str, value: str, ttl_s: int = 120) -> bool: ...
     def delete(self, *keys: str) -> None: ...
 
 
@@ -84,6 +85,16 @@ class MemoryCounters:
         with self._lock:
             self._raw[key] = (value, now + ttl_s)
 
+    def set_raw_nx(self, key: str, value: str, ttl_s: int = 120) -> bool:
+        """Set only if absent (or expired). True when this call set it."""
+        now = time.time()
+        with self._lock:
+            current = self._raw.get(key)
+            if current is not None and current[1] > now:
+                return False
+            self._raw[key] = (value, now + ttl_s)
+            return True
+
     def delete(self, *keys: str) -> None:
         with self._lock:
             for key in keys:
@@ -143,6 +154,9 @@ class RedisCounters:
 
     def set_raw(self, key: str, value: str, ttl_s: int = 120) -> None:
         self._client.set(key, value, ex=ttl_s)
+
+    def set_raw_nx(self, key: str, value: str, ttl_s: int = 120) -> bool:
+        return bool(self._client.set(key, value, ex=ttl_s, nx=True))
 
     def delete(self, *keys: str) -> None:
         if keys:

@@ -1,0 +1,21 @@
+# Pre-declared reward weights for safe_contextual_bandit.
+# Declared 2026-12-04, before any learning-controller result existed.
+# Must equal gateway/app/capacity/defaults.py (a test enforces this).
+# Changing a weight after results exist is a NEW experiment: copy this file,
+# give it a new name, and record why in EXPERIMENT_PLAN.md §Deviations.
+#
+# reward = + goodput * effective_slo_goodput
+#          - r429    * provider_429_rate        (per forwarded request)
+#          - r5xx    * provider_5xx_rate        (per forwarded request)
+#          - slo     * slo_violation_rate       (per forwarded request)
+#          - tail    * normalized_p99_ttft      (P99 / 5000 ms, clipped to 2)
+#          - reject  * reject_rate              (per offered request)
+weights:
+  goodput: 1.0
+  r429: 2.0
+  r5xx: 2.0
+  slo: 0.5
+  tail: 0.2
+  reject: 0.1
+tail_ref_ms: 5000.0
+tail_clip: 2.0

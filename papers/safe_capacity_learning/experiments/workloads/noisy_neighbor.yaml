@@ -1,0 +1,13 @@
+name: noisy_neighbor
+family: noisy_neighbor
+description: >
+  Original paper shape. Offered load = 100% of C0 with medium prompts;
+  tenant-007 (P1) sends 10x for 180-360 s. Victim metrics are reported over
+  the other 99 tenants.
+duration_s: 540
+victim: tenant-007
+segments:
+  - {name: before, start_s: 0,   end_s: 180, load_pct_of_c0: 100, input_tokens: 1942, max_tokens: 256}
+  - {name: burst,  start_s: 180, end_s: 360, load_pct_of_c0: 100, input_tokens: 1942, max_tokens: 256,
+     tenant_multipliers: {tenant-007: 10}}
+  - {name: after,  start_s: 360, end_s: 540, load_pct_of_c0: 100, input_tokens: 1942, max_tokens: 256}

@@ -63,7 +63,7 @@ _POLICIES: dict[str, AdmissionPolicy] | None = None
 def get_policy(name: str) -> AdmissionPolicy:
     global _POLICIES
     if _POLICIES is None:
-        from app.admission import adaptive_slo, none, priority, rpm, slo_aware, token_bucket, tpm
+        from app.admission import adaptive_slo, bandit_slo, none, priority, rpm, slo_aware, token_bucket, tpm
 
         _POLICIES = {
             "none": none.NonePolicy(),
@@ -77,6 +77,8 @@ def get_policy(name: str) -> AdmissionPolicy:
             "slo_aware": slo_aware.SloAwarePolicy(),
             "adaptive-slo": adaptive_slo.AdaptiveSloAwarePolicy(),
             "adaptive_slo": adaptive_slo.AdaptiveSloAwarePolicy(),
+            "bandit-slo": bandit_slo.BanditSloAwarePolicy(),
+            "bandit_slo": bandit_slo.BanditSloAwarePolicy(),
         }
     try:
         return _POLICIES[name]

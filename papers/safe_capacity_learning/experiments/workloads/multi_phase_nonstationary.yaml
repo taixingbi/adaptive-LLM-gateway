@@ -1,0 +1,15 @@
+name: multi_phase_nonstationary
+family: multi_phase_nonstationary
+description: >
+  Repeated regime changes: low, medium, token burst at the same RPM,
+  recovery, high-RPM burst at normal size, recovery, then a moderate
+  mixed-size regime. Tests tracking of repeated changes rather than one shock.
+duration_s: 840
+segments:
+  - {name: low,          start_s: 0,   end_s: 120, rpm: 150, input_tokens: 500,  max_tokens: 64}
+  - {name: medium,       start_s: 120, end_s: 240, rpm: 300, input_tokens: 500,  max_tokens: 64}
+  - {name: token_burst,  start_s: 240, end_s: 360, rpm: 300, input_tokens: 5000, max_tokens: 256}
+  - {name: recovery1,    start_s: 360, end_s: 480, rpm: 200, input_tokens: 500,  max_tokens: 64}
+  - {name: rpm_burst,    start_s: 480, end_s: 600, rpm: 900, input_tokens: 500,  max_tokens: 64}
+  - {name: recovery2,    start_s: 600, end_s: 720, rpm: 200, input_tokens: 500,  max_tokens: 64}
+  - {name: moderate,     start_s: 720, end_s: 840, rpm: 400, input_tokens: 2000, max_tokens: 128}
