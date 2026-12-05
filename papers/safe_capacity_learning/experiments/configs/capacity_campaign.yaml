@@ -1,14 +1,12 @@
 # Capacity-error research phase: campaign budget and the execution gate.
 #
-# NOT APPROVED. slc.capacity.runner refuses every billable call until a person
-# sets approval.approved: true, approved_by and approved_utc, and the caps
-# below are the ones they approved. Editing this file is the approval step;
-# nothing in the code sets it.
+# APPROVED 2026-12-05 21:59 UTC (16:59 EST) by the project owner in chat:
+# "approve the budget and start E1-R session 1". Caps below unchanged from the proposal.
 campaign: capacity-phase-1
 approval:
-  approved: false
-  approved_by: null
-  approved_utc: null
+  approved: true
+  approved_by: project owner (chat approval, Claude Code session)
+  approved_utc: "2026-12-05T21:59:48Z"
   scope: [E1R, E2P]          # only these may run under this approval (E1-D, E1-S, E3, E4 are offline only)
 
 account: "751605536513"      # personal research account (verified 2026-12-05 via sts get-caller-identity)
