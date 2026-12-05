@@ -218,7 +218,7 @@ All are logged in `docs/RESERVATION_RESEARCH_PLAN.md` → Deviations, and all we
 
 ---
 
-## Addendum (2026-12-05, about 16:30 EST): P0 audit of the exploratory 503 result
+## Addendum (2026-12-05, 15:25 EST): P0 audit of the exploratory 503 result
 
 The text above is unchanged. The audit (`P0_EVIDENCE_AUDIT.md`) adds four points:
 

@@ -1,6 +1,6 @@
 # P0: Evidence preservation and audit of the 336 HTTP 503 errors
 
-Date: 2026-12-05, about 15:00–16:30 New York time (EST). Data: window-2 raw traces (07:32–13:10 EST).
+Date: 2026-12-05, 15:00–15:25 New York time (EST). Data: window-2 raw traces (07:32–13:10 EST).
 Status: every number here is **exploratory**. It describes data that was not collected to test the 503 question, and it is not reused as confirmatory evidence in E1-R.
 
 Reproduce:
