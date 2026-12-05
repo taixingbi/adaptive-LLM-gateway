@@ -80,7 +80,7 @@ def _worker(jobs, cfg, warm_at, fire_at, probe_go, cond_started, cond_done, q): 
                 with cond_started.get_lock():
                     cond_started.value += 1
         ev = invoke_stream(c, model_id=cfg["model_id"], prompt=j.prompt, max_tokens=j.max_tokens, inference_config=cfg["infer"],
-                           burndown_rate=1.0, meta={**j.meta, "role": j.role, "seq": j.seq, "scheduled_t": 0.0,
+                           burndown_rate=1.0, meta={**j.meta, "role": j.role, "seq": j.seq, "scheduled_t": 0.0, "proc": cfg.get("proc"),
                                                     "planned_input_tokens": j.meta.get("planned_input_tokens")})
         if j.role == "conditioner":
             with cond_done.get_lock():
@@ -109,8 +109,10 @@ def dispatch(jobs: list[Job], *, region: str, profile: str | None, model_id: str
     fire_at = fire_at or (time.time() + warm_lead_s + 15.0)
     warm_at = fire_at - warm_lead_s
     cfg = {"region": region, "profile": profile, "model_id": model_id, "infer": infer, "warm": warm}
-    procs = [ctx.Process(target=_worker, args=(p, cfg, warm_at, fire_at, probe_go, cond_started, cond_done, q), daemon=True)
-             for p in split(jobs, n_procs)]
+    # "proc" (worker-process index = its own boto3 client and connection pool) is recorded on every
+    # event since the capacity phase: the P0 audit found 503s clustered by worker process.
+    procs = [ctx.Process(target=_worker, args=(p, {**cfg, "proc": i}, warm_at, fire_at, probe_go, cond_started, cond_done, q),
+                         daemon=True) for i, p in enumerate(split(jobs, n_procs))]
     for p in procs:
         p.start()
     probe_release = None

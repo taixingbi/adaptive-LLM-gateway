@@ -1,0 +1,10 @@
+# E1-D dose-response (OFFLINE ONLY until E1-R is analysed; docs/E1D_DOSE_RESPONSE_PROTOCOL.md)
+experiment: E1D
+seed: 20261208
+max_tokens: [128, 1024, 4096, 8192, 10000]
+concurrency: [100, 500, 1000, 1700]   # 1700 = largest burst within the dispatch rule (S3b); 2500 failed it
+iso_reservations:                     # equal aggregate nominal reservation, different (n, max_tokens)
+  - {target_tokens: 4480000, n: [448, 1000, 1700]}
+  - {target_tokens: 8960000, n: [896, 1100, 1700]}
+reps: 4
+sentinel: {n: 0}

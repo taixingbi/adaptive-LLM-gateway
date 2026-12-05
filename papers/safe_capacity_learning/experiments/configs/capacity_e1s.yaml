@@ -1,0 +1,13 @@
+# E1-S sustained pressure (OFFLINE ONLY; docs/E1S_SUSTAINED_PRESSURE_PROTOCOL.md)
+experiment: E1S
+seed: 20261209
+quota: {tpm: 8000000, rpm: 4000}
+output_tokens: 101
+rates_per_s: [20, 40, 50]            # 50/s = 3,000 RPM = 75% of the RPM quota (independent limiter)
+max_tokens: [128, 10000]
+assumed_duration_s: [1.0, 2.0, 5.0]  # measured request durations: ~1 s idle, ~2-5 s inside 1.5k bursts
+arms: {S_lo: 128, S_hi: 10000}
+rate_per_s: 40
+durations_s: [15, 30, 60, 120]
+reps: 3
+recovery_observation_s: 120          # low-rate sentinel stream after pressure ends

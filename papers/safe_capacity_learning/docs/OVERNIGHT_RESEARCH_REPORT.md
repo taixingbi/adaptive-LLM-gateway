@@ -215,3 +215,16 @@ All are logged in `docs/RESERVATION_RESEARCH_PLAN.md` → Deviations, and all we
 3. **Sustained reservation.** Instead of single bursts, hold 1.5–2× TPM of reservations continuously for 3–5 minutes. That separates a one-off burst allowance from a sustained limit.
 4. **E2 in a deployed gateway**, once deployment is approved. Measure 503 and latency for gateway traffic next to an M_hi-style background, rather than 429s.
 5. **Learning controller (E3/E4).** Still deferred, but the evidence changed: at ≤ 2× TPM, quota throttling does not depend on `max_tokens`, while service capacity (503) does a little. A controller should track 503s and `max_tokens` exposure, not just TPM.
+
+---
+
+## Addendum (2026-12-05, about 16:30 EST): P0 audit of the exploratory 503 result
+
+The text above is unchanged. The audit (`P0_EVIDENCE_AUDIT.md`) adds four points:
+
+- **The 503s are provider-side.** Bedrock's own `InvocationServerErrors` metric counts 336 for the window and matches the client-observed 503s exactly in every minute.
+- **The denominator choice matters a little.** The "0.57 pp, 14 vs 0 pairs" figure uses 39 pairs: 35 formal plus 4 ladder, including the excluded `formal-r1-during` pair. Formal trials only, with the excluded pair removed, give 0.48 pp, 11 vs 0 pairs, p = 9.8e-4. The pooled paired-cluster bootstrap 95% CI is [0.16, 0.88] pp.
+- **Request IDs were not recorded for errors.** This is fixed in `client.py` for the next campaign.
+- **The 503s are episodic and cluster by connection pool.** Within a trial they bunch up in particular worker processes, each of which has its own client and connection pool.
+
+The result remains exploratory. The confirmatory test is E1-R (`E1R_PREREGISTRATION.md`).

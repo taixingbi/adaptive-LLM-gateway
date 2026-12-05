@@ -1,0 +1,15 @@
+# E2 pilot: two standalone clients in the same account / region / inference profile.
+# Pilot = feasibility and variance estimation; not confirmatory (docs/E2_CROSS_CLIENT_PROTOCOL.md).
+experiment: E2P
+seed: 20261207
+blocks: 3
+foreground:                  # application A: own OS process, own boto3 session and client, own output file
+  rate_per_s: 5              # open loop, fixed schedule, 300 RPM
+  max_tokens: 128
+  before_s: 30               # A runs from fire - 30 s ...
+  after_s: 60                # ... to fire + 60 s  -> 450 requests per window
+  max_in_flight: 64
+background:                  # application B: separate OS process, mpdispatch burst at fire
+  n: 1521
+  conditions: {B0: null, B1: 128, B2: 4096, B3: 10000}
+cooldown_s: 90

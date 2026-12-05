@@ -1,0 +1,174 @@
+{
+ "minutes_with_client_503": [
+  {
+   "minute_utc": "2026-12-05T12:56",
+   "client_503": 2,
+   "profile_InvocationServerErrors": 2.0,
+   "account_InvocationServerErrors": 2.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1013.0
+  },
+  {
+   "minute_utc": "2026-12-05T13:12",
+   "client_503": 1,
+   "profile_InvocationServerErrors": 1.0,
+   "account_InvocationServerErrors": 1.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1620.0
+  },
+  {
+   "minute_utc": "2026-12-05T13:20",
+   "client_503": 83,
+   "profile_InvocationServerErrors": 83.0,
+   "account_InvocationServerErrors": 83.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1621.0
+  },
+  {
+   "minute_utc": "2026-12-05T13:38",
+   "client_503": 28,
+   "profile_InvocationServerErrors": 28.0,
+   "account_InvocationServerErrors": 28.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1621.0
+  },
+  {
+   "minute_utc": "2026-12-05T13:46",
+   "client_503": 14,
+   "profile_InvocationServerErrors": 14.0,
+   "account_InvocationServerErrors": 14.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1521.0
+  },
+  {
+   "minute_utc": "2026-12-05T13:59",
+   "client_503": 72,
+   "profile_InvocationServerErrors": 72.0,
+   "account_InvocationServerErrors": 72.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1620.0
+  },
+  {
+   "minute_utc": "2026-12-05T14:27",
+   "client_503": 31,
+   "profile_InvocationServerErrors": 31.0,
+   "account_InvocationServerErrors": 31.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1547.0
+  },
+  {
+   "minute_utc": "2026-12-05T15:34",
+   "client_503": 3,
+   "profile_InvocationServerErrors": 3.0,
+   "account_InvocationServerErrors": 3.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1478.0
+  },
+  {
+   "minute_utc": "2026-12-05T16:03",
+   "client_503": 56,
+   "profile_InvocationServerErrors": 56.0,
+   "account_InvocationServerErrors": 56.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1515.0
+  },
+  {
+   "minute_utc": "2026-12-05T16:24",
+   "client_503": 13,
+   "profile_InvocationServerErrors": 13.0,
+   "account_InvocationServerErrors": 13.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1618.0
+  },
+  {
+   "minute_utc": "2026-12-05T16:28",
+   "client_503": 2,
+   "profile_InvocationServerErrors": 2.0,
+   "account_InvocationServerErrors": 2.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1043.0
+  },
+  {
+   "minute_utc": "2026-12-05T16:50",
+   "client_503": 24,
+   "profile_InvocationServerErrors": 24.0,
+   "account_InvocationServerErrors": 24.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1621.0
+  },
+  {
+   "minute_utc": "2026-12-05T17:18",
+   "client_503": 5,
+   "profile_InvocationServerErrors": 5.0,
+   "account_InvocationServerErrors": 5.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1620.0
+  },
+  {
+   "minute_utc": "2026-12-05T17:26",
+   "client_503": 2,
+   "profile_InvocationServerErrors": 2.0,
+   "account_InvocationServerErrors": 2.0,
+   "profile_InvocationClientErrors": null,
+   "profile_InvocationThrottles": null,
+   "profile_Invocations": 1496.0
+  }
+ ],
+ "client_503_total": 336,
+ "window2_totals": {
+  "account_InputTokenCount": 48006518.0,
+  "account_InvocationClientErrors": 127337.0,
+  "account_InvocationServerErrors": 336.0,
+  "account_Invocations": 252500.0,
+  "account_OutputTokenCount": 12758624.0,
+  "profile_InputTokenCount": 48006518.0,
+  "profile_InvocationClientErrors": 127337.0,
+  "profile_InvocationServerErrors": 336.0,
+  "profile_Invocations": 252500.0,
+  "profile_OutputTokenCount": 12758624.0
+ },
+ "client_requests_in_window_files": 260201,
+ "today_utc_totals": {
+  "profile_Invocations": 252500.0,
+  "profile_InvocationServerErrors": 336.0,
+  "profile_InvocationClientErrors": 127337.0,
+  "profile_InputTokenCount": 48006518.0,
+  "profile_OutputTokenCount": 12758624.0,
+  "base_model_Invocations": 6.0,
+  "base_model_InputTokenCount": 31.0,
+  "base_model_OutputTokenCount": 165.0,
+  "account_Invocations": 252523.0,
+  "account_InvocationServerErrors": 336.0,
+  "account_InvocationClientErrors": 127338.0,
+  "account_InputTokenCount": 48025478.0,
+  "account_OutputTokenCount": 12761042.0
+ },
+ "rolling24h_totals": {
+  "profile_Invocations": 252500.0,
+  "profile_InvocationServerErrors": 336.0,
+  "profile_InvocationClientErrors": 127337.0,
+  "profile_InputTokenCount": 48006518.0,
+  "profile_OutputTokenCount": 12758624.0,
+  "base_model_Invocations": 6.0,
+  "base_model_InputTokenCount": 31.0,
+  "base_model_OutputTokenCount": 165.0,
+  "account_Invocations": 252523.0,
+  "account_InvocationServerErrors": 336.0,
+  "account_InvocationClientErrors": 127338.0,
+  "account_InputTokenCount": 48025478.0,
+  "account_OutputTokenCount": 12761042.0
+ }
+}

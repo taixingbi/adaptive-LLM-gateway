@@ -1,0 +1,41 @@
+# Capacity-error research phase: campaign budget and the execution gate.
+#
+# NOT APPROVED. slc.capacity.runner refuses every billable call until a person
+# sets approval.approved: true, approved_by and approved_utc, and the caps
+# below are the ones they approved. Editing this file is the approval step;
+# nothing in the code sets it.
+campaign: capacity-phase-1
+approval:
+  approved: false
+  approved_by: null
+  approved_utc: null
+  scope: [E1R, E2P]          # only these may run under this approval (E1-D, E1-S, E3, E4 are offline only)
+
+account: "751605536513"      # personal research account (verified 2026-12-05 via sts get-caller-identity)
+source_region: us-east-1
+model_id: us.amazon.nova-micro-v1:0
+identity: research-admin     # AWS CLI profile; see docs/CAPACITY_ERROR_RESEARCH_PLAN.md §7 (AdministratorAccess today, not least privilege)
+expected_role: ResearchAdmin # preflight requires this assumed-role name; change both lines together for a least-privilege role
+applied_quotas:              # Service Quotas get-service-quota, us-east-1, re-read 2026-12-05 20:0x UTC
+  tpm: 8000000               # L-DC7FF66C (adjustable)
+  rpm: 4000                  # L-3F110E0F
+  model_tokens_per_day: 5760000000   # L-D2912E70
+  cross_model_tokens_per_day: 150000000  # L-E3F10727 (default 700M; applied value is lower)
+pricing_usd_per_million: {input: 0.035, output: 0.14}   # USE1-NovaMicro, same as window 2
+cloudwatch_usd_per_metric: 0.00001
+
+# Proposed caps for the NEW campaign. Window-1/2 usage is not reused as budget.
+proposed_caps:
+  cost_usd: 8.0              # estimate ~$4.6 (slc.capacity.budget); cap leaves ~75% margin
+  tokens_total: 95000000     # estimate ~79M
+  tokens_per_utc_day: 60000000   # each session must fit one UTC day, below the 150M cross-model quota
+  requests_total: 360000     # estimate ~323k, including zero-token warm-ups
+  sessions: 2                # E1-R blocks 1-15 in session 1 (+ E2 pilot), 16-30 in session 2, >= 12 h apart
+  runtime_h_per_session: 4.0
+safety:
+  min_cross_model_headroom_tokens: 30000000   # preflight: (150M - CloudWatch 24 h usage) - session plan must exceed this
+  stop_on: [daily_quota_exhausted, AccessDeniedException, UnrecognizedClientException, ExpiredTokenException]
+  pause_if_trial_503_share_over: 0.10   # pause 10 min (no deliberate prolonged overload)
+  stop_if_consecutive_trials_over: 2
+  stop_if_trial_429_share_over: 0.05    # TPM/RPM throttling is not the subject here; stop and re-plan
+  min_gap_between_bursts_s: 90

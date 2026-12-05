@@ -1,0 +1,28 @@
+# E1-R confirmatory replication (pre-registered in docs/E1R_PREREGISTRATION.md).
+# Frozen before any E1-R call: the schedule hash printed by
+#   python -m slc.capacity.designs e1r
+# is recorded in the preregistration. Changing anything here after the first
+# E1-R call is a protocol deviation and must be logged.
+experiment: E1R
+seed: 20261206
+arms: {R1: 128, R2: 4096, R3: 10000}     # max_tokens; R3 vs R1 is the primary comparison
+primary: {treatment: R3, control: R1, alpha: 0.05, sides: 2}
+blocks:
+  n: 30                      # power ~0.96 at the exploratory episode rate, ~0.36 if it halves (see preregistration)
+  sessions: 2
+  max_replacements: 3        # appended blocks replace blocks invalidated by the outcome-blind validity rule
+workload:                    # identical in every arm; only max_tokens differs
+  n_treatment: 1521          # same burst as window-2 E1-L formal (1,521 x 10,520 nominal = 2.0 x TPM at R3)
+  n_sentinel: 100            # max_tokens 128 in every arm, released once all treatment requests started
+  sentinel_max_tokens: 128
+  prompt: bounded_list_v1[0] # prompts.prompt_set(1)[0], 384 input tokens measured, ~100 output tokens
+  inference: {temperature: 0.0, topP: 1.0}
+  dispatcher: mpdispatch     # 8 processes, staggered zero-token warm-ups (maxTokens 10,001), fire at hh:mm:01
+  warm: true
+  sdk_retries: 0
+  fire_every_min: 2          # one burst per even-minute slot at most; >= 90 s between bursts
+validity:                    # outcome-blind; evaluated by code before the 503 endpoint is computed
+  max_dispatch_spread_s: 0.5         # window-2 rule was 0.25 x median duration (~0.5 s at 2 s)
+  max_treatment_client_error_share: 0.05   # transport errors (no HTTP response) among treatment requests
+  max_warmups_running_at_fire: 0
+  invalid_block_rule: drop the whole block; run the next replacement block

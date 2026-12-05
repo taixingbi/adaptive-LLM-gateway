@@ -21,6 +21,15 @@ from slc.reservation.quota import final_consumption, initial_reservation
 from slc.reservation.schedule import Arrival
 
 DAILY_QUOTA_MARKER = "too many tokens per day"
+# 2026-12-05 (capacity phase, P0 audit): error responses did not record the AWS request id,
+# so 503s could not be matched to AWS-side records. Keep the request id and the x-amz* /
+# x-amzn* response headers (no credentials are ever in response headers) for every call.
+KEEP_HEADER_PREFIXES = ("x-amz",)
+
+
+def _headers(md: dict) -> dict:
+    h = md.get("HTTPHeaders") or {}
+    return {k: v for k, v in h.items() if k.lower().startswith(KEEP_HEADER_PREFIXES)}
 THROTTLE_CODES = {"ThrottlingException", "TooManyRequestsException", "ServiceQuotaExceededException"}
 
 # AWS does not publish a machine-readable throttle cause. These are the
@@ -214,6 +223,7 @@ def invoke_stream(
         "daily_quota_exhausted": False,
         "retry_count": 0,
         "aws_request_id": None,
+        "response_headers": None,
         "provider_latency_ms": None,
     }
     try:
@@ -226,6 +236,7 @@ def invoke_stream(
         event["http_status"] = md.get("HTTPStatusCode", 200)
         event["retry_count"] = int(md.get("RetryAttempts", 0) or 0)
         event["aws_request_id"] = md.get("RequestId")
+        event["response_headers"] = _headers(md)
         for ev in resp.get("stream") or []:
             if "contentBlockDelta" in ev and event["first_token_ts"] is None:
                 event["first_token_ts"] = clock()
@@ -248,6 +259,8 @@ def invoke_stream(
         md = resp.get("ResponseMetadata") or {}
         event["http_status"] = md.get("HTTPStatusCode")
         event["retry_count"] = int(md.get("RetryAttempts", 0) or 0)
+        event["aws_request_id"] = md.get("RequestId")
+        event["response_headers"] = _headers(md) if md else None
         _mark_error(event, err.get("Code") or type(exc).__name__, err.get("Message") or str(exc))
     end = clock()
     event["end_ts"] = end
