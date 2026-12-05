@@ -85,7 +85,8 @@ def quota_aware_concurrency(*, rpm_quota: float, latency_s: float, rpm_fractions
     return out
 
 
-def make_bedrock_client(region: str, *, max_workers: int, connect_timeout_s: float, read_timeout_s: float):  # pragma: no cover - AWS
+def make_bedrock_client(region: str, *, max_workers: int, connect_timeout_s: float, read_timeout_s: float,
+                        profile: str | None = None):  # pragma: no cover - AWS
     import boto3
     from botocore.config import Config
 
@@ -96,7 +97,8 @@ def make_bedrock_client(region: str, *, max_workers: int, connect_timeout_s: flo
         connect_timeout=connect_timeout_s,
         read_timeout=read_timeout_s,
     )
-    return boto3.client("bedrock-runtime", config=cfg)
+    session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+    return session.client("bedrock-runtime", config=cfg)
 
 
 @dataclass

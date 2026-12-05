@@ -1,0 +1,24 @@
+# Overnight autonomous run, authorized by the user 2026-12-05 (~04:20 UTC).
+started_utc: "2026-12-05T04:23:00+00:00"
+account: "751605536513"            # personal research account
+source_region: us-east-1            # E0.2 migration (us-east-2 applied quotas read 0)
+model_id: us.amazon.nova-micro-v1:0
+identities:                          # existing least-privilege roles; never root, never SSO
+  invoke: quotashift-x1-operator
+  read: quotashift-x1-readonly
+verified_quotas:                     # two identical non-zero readings, 03:3x and 04:23 UTC
+  tpm: 8000000
+  rpm: 4000
+  model_tokens_per_day: 5760000000
+  cross_model_tokens_per_day: 150000000
+pricing_usd_per_million: {input: 0.035, output: 0.14}   # USE1-NovaMicro-*, Price List API, 2026-12-05
+limits:                              # hard limits from the authorization; billable work stops before any
+  runtime_h: 8.0
+  cost_usd: 20.0
+  tokens: 75000000
+  requests: 400000
+safety_margin:                       # plans must leave this headroom
+  cost_usd: 2.0
+  tokens: 5000000
+  requests: 20000
+  runtime_min: 20

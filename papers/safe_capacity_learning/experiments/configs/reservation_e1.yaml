@@ -3,27 +3,22 @@
 # campaign and a row in docs/RESERVATION_RESEARCH_PLAN.md "Deviations".
 
 target:
-  region: us-east-2
+  region: us-east-1                        # E0.2 (2026-12-05): migrated from us-east-2, whose applied quotas read 0
   model_id: us.amazon.nova-micro-v1:0      # US cross-region inference profile
   api: converse_stream                     # streaming, for TTFT
   inference_config: {temperature: 0.0, topP: 1.0}
   burndown_rate: 1.0                       # AWS default for models not listed; Nova Micro is not listed (verify in E0)
 
 quota_assumptions:
-  # NOT verified: E0 (2026-12-04, account 751605536513, us-east-2) saw the
-  # applied Nova Micro quotas change within minutes during account
-  # verification: first 8M TPM / 400 RPM (not adjustable) / 207.36M TPD,
-  # then 0 / 0 / 0, while calls succeeded. AWS defaults: 8M / 4,000 / 5.76B.
-  # Cross-model tokens/day (L-E3F10727) read 150M both times (default 700M).
-  # Planning uses the first non-zero reading; the runner refuses until a
-  # stable, behaviour-consistent reading is recorded here with verified: true.
-  verified: false
-  tpm: 8000000
-  rpm: 400
-  tokens_per_day: 150000000    # binding: cross-model daily cap, not the per-model value
+  # VERIFIED for us-east-1 (E0.2, 2026-12-05): two identical non-zero readings
+  # (03:3x UTC and 04:23 UTC) of applied quotas. Defaults never substituted.
+  verified: true
+  tpm: 8000000           # L-DC7FF66C
+  rpm: 4000              # L-3F110E0F
+  tokens_per_day: 75000000   # overnight authorization cap (cross-model applied cap is 150M)
 
 pricing_assumptions:
-  # VERIFIED 2026-12-04 (E0): aws pricing get-products, us-east-2, on-demand:
+  # VERIFIED (E0, us-east-2) and re-verified for us-east-1 (E0.2): USE1-NovaMicro-input/output-tokens; on-demand:
   # USE2-NovaMicro-input-tokens $0.000035/1K, USE2-NovaMicro-output-tokens
   # $0.00014/1K, cache write $0.00/1K, cache read $0.00000875/1K. USD per 1M:
   verified: true

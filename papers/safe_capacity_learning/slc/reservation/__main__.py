@@ -38,6 +38,9 @@ def main(argv=None) -> int:
         p.add_argument("--campaign", required=True)
         p.add_argument("--execute", action="store_true")
         p.add_argument("--region", default=None, help="Bedrock source region (default: config)")
+    on = sub.add_parser("overnight", help="resumable S1->S2->S3->ladder->formal chain (ledger-guarded)")
+    on.add_argument("--execute", action="store_true")
+    sub.add_parser("sim-studies", help="E1-L simulation robustness/power studies (SIMULATION)")
     qc = sub.add_parser("quota-check", help="read-only applied-quota reading; records and assesses")
     qc.add_argument("--region", default=None)
     qc.add_argument("--profile", default=None)
@@ -83,6 +86,24 @@ def main(argv=None) -> int:
         from slc.reservation.readiness import stream_smoke
 
         stream_smoke(cfg["target"]["region"], cfg["target"]["model_id"])
+        return 0
+    if a.cmd == "overnight":
+        from slc.reservation.ledger import Ledger
+
+        L = Ledger()
+        print(json.dumps({"totals": L.totals, "deadline": L.deadline().isoformat(), "blocker": L.state.get("blocker")}, indent=2, default=str))
+        if not a.execute:
+            print("NOT executed (add --execute; stages are ledger-guarded and resume from checkpoints).")
+            return 0
+        from slc.reservation.overnight import run_all
+
+        print(json.dumps(run_all(), indent=2, default=str))
+        return 0
+    if a.cmd == "sim-studies":
+        from slc.reservation.sim_studies import run_all as sims
+
+        r = sims()
+        print(json.dumps(r["power"], indent=2))
         return 0
     if a.cmd == "quota-check":
         from slc.reservation.quota_check import append_reading, assess, load_readings, read_quotas

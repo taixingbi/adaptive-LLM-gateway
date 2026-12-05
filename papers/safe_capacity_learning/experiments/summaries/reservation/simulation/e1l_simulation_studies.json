@@ -1,0 +1,518 @@
+{
+  "design": {
+    "q_tpm": 8000000.0,
+    "q_rpm": 4000,
+    "input_tokens": 520,
+    "n_conditioner": 900,
+    "n_probe": 1100,
+    "m_hi": 10000,
+    "m_lo": 128,
+    "probe_max_tokens": 128,
+    "output_tokens": 100.0,
+    "per_trial_hi": {
+      "requests": 2000,
+      "cumulative_reserved": 10180800,
+      "outstanding_reserved_concurrent": 10180800,
+      "consumed": 1240000.0,
+      "conditioner_consumed": 558000.0,
+      "probe_reserved": 712800
+    },
+    "per_trial_lo": {
+      "requests": 2000,
+      "cumulative_reserved": 1296000,
+      "outstanding_reserved_concurrent": 1296000,
+      "consumed": 1240000.0,
+      "conditioner_consumed": 558000.0,
+      "probe_reserved": 712800
+    },
+    "checks": {
+      "context_ok": true,
+      "max_output_ok": true,
+      "rpm_ok": true,
+      "consumption_below_quota": true,
+      "hold_exceeds_quota": true,
+      "control_below_quota": true
+    },
+    "predictions": {
+      "H0": {
+        "concurrent": 0.0,
+        "after": 0.0,
+        "next": 0.0
+      },
+      "H1": {
+        "concurrent": 1.0,
+        "after": 0.0,
+        "next": 0.0
+      },
+      "H2": {
+        "concurrent": 1.0,
+        "after": 1.0,
+        "next": 0.0
+      }
+    }
+  },
+  "capacity": {
+    "1.0": {
+      "pattern": {
+        "H0": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H1": {
+          "during": 0.33636363636363636,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_bucket": {
+          "during": 0.7781818181818182,
+          "0.0": 0.5004545454545455,
+          "1.0": 0.3131818181818182,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_window": {
+          "during": 0.9936363636363637,
+          "0.0": 0.9936363636363637,
+          "1.0": 0.9936363636363637,
+          "5.0": 0.9936363636363637,
+          "15.0": 0.9936363636363637,
+          "30.0": 0.9936363636363637,
+          "60.0": 0.0
+        }
+      },
+      "pairs": {
+        "H0 vs H1": {
+          "max_gap": 0.336,
+          "at_delay": "during",
+          "detectable": true
+        },
+        "H0 vs H2_bucket": {
+          "max_gap": 0.778,
+          "at_delay": "during",
+          "detectable": true
+        },
+        "H0 vs H2_window": {
+          "max_gap": 0.994,
+          "at_delay": "during",
+          "detectable": true
+        },
+        "H1 vs H2_bucket": {
+          "max_gap": 0.5,
+          "at_delay": "0.0",
+          "detectable": true
+        },
+        "H1 vs H2_window": {
+          "max_gap": 0.994,
+          "at_delay": "5.0",
+          "detectable": true
+        },
+        "H2_bucket vs H2_window": {
+          "max_gap": 0.994,
+          "at_delay": "5.0",
+          "detectable": true
+        }
+      }
+    },
+    "1.25": {
+      "pattern": {
+        "H0": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H1": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_bucket": {
+          "during": 0.009090909090909038,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_window": {
+          "during": 0.2545454545454545,
+          "0.0": 0.2545454545454545,
+          "1.0": 0.2545454545454545,
+          "5.0": 0.2545454545454545,
+          "15.0": 0.2545454545454545,
+          "30.0": 0.2545454545454545,
+          "60.0": 0.0
+        }
+      },
+      "pairs": {
+        "H0 vs H1": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_bucket": {
+          "max_gap": 0.009,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_window": {
+          "max_gap": 0.255,
+          "at_delay": "during",
+          "detectable": true
+        },
+        "H1 vs H2_bucket": {
+          "max_gap": 0.009,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_window": {
+          "max_gap": 0.255,
+          "at_delay": "during",
+          "detectable": true
+        },
+        "H2_bucket vs H2_window": {
+          "max_gap": 0.255,
+          "at_delay": "5.0",
+          "detectable": true
+        }
+      }
+    },
+    "1.5": {
+      "pattern": {
+        "H0": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H1": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_bucket": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_window": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        }
+      },
+      "pairs": {
+        "H0 vs H1": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H2_bucket vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        }
+      }
+    },
+    "2.0": {
+      "pattern": {
+        "H0": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H1": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_bucket": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_window": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        }
+      },
+      "pairs": {
+        "H0 vs H1": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H2_bucket vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        }
+      }
+    },
+    "3.0": {
+      "pattern": {
+        "H0": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H1": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_bucket": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        },
+        "H2_window": {
+          "during": 0.0,
+          "0.0": 0.0,
+          "1.0": 0.0,
+          "5.0": 0.0,
+          "15.0": 0.0,
+          "30.0": 0.0,
+          "60.0": 0.0
+        }
+      },
+      "pairs": {
+        "H0 vs H1": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H0 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_bucket": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H1 vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        },
+        "H2_bucket vs H2_window": {
+          "max_gap": 0.0,
+          "at_delay": "during",
+          "detectable": false
+        }
+      }
+    }
+  },
+  "timing": {
+    "0.5|0.1": {
+      "H0_vs_H1": 0.157,
+      "H1_vs_H2_bucket": 0.641
+    },
+    "0.5|0.25": {
+      "H0_vs_H1": 0.057,
+      "H1_vs_H2_bucket": 0.726
+    },
+    "0.5|0.5": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.781
+    },
+    "0.5|1.0": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.791
+    },
+    "0.5|2.0": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.781
+    },
+    "1.0|0.1": {
+      "H0_vs_H1": 0.413,
+      "H1_vs_H2_bucket": 0.481
+    },
+    "1.0|0.25": {
+      "H0_vs_H1": 0.315,
+      "H1_vs_H2_bucket": 0.507
+    },
+    "1.0|0.5": {
+      "H0_vs_H1": 0.144,
+      "H1_vs_H2_bucket": 0.637
+    },
+    "1.0|1.0": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.791
+    },
+    "1.0|2.0": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.781
+    },
+    "2.0|0.1": {
+      "H0_vs_H1": 0.783,
+      "H1_vs_H2_bucket": 0.162
+    },
+    "2.0|0.25": {
+      "H0_vs_H1": 0.77,
+      "H1_vs_H2_bucket": 0.187
+    },
+    "2.0|0.5": {
+      "H0_vs_H1": 0.657,
+      "H1_vs_H2_bucket": 0.226
+    },
+    "2.0|1.0": {
+      "H0_vs_H1": 0.335,
+      "H1_vs_H2_bucket": 0.455
+    },
+    "2.0|2.0": {
+      "H0_vs_H1": 0.0,
+      "H1_vs_H2_bucket": 0.781
+    },
+    "4.0|0.1": {
+      "H0_vs_H1": 0.783,
+      "H1_vs_H2_bucket": 0.0
+    },
+    "4.0|0.25": {
+      "H0_vs_H1": 0.784,
+      "H1_vs_H2_bucket": 0.0
+    },
+    "4.0|0.5": {
+      "H0_vs_H1": 0.781,
+      "H1_vs_H2_bucket": 0.0
+    },
+    "4.0|1.0": {
+      "H0_vs_H1": 0.791,
+      "H1_vs_H2_bucket": 0.0
+    },
+    "4.0|2.0": {
+      "H0_vs_H1": 0.712,
+      "H1_vs_H2_bucket": 0.069
+    }
+  },
+  "power": {
+    "2": {
+      "H0": 1.0,
+      "H1": 0.275,
+      "H2_bucket": 0.245,
+      "H2_window": 0.52
+    },
+    "3": {
+      "H0": 1.0,
+      "H1": 0.745,
+      "H2_bucket": 0.975,
+      "H2_window": 1.0
+    },
+    "5": {
+      "H0": 1.0,
+      "H1": 1.0,
+      "H2_bucket": 1.0,
+      "H2_window": 1.0
+    }
+  }
+}

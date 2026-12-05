@@ -266,8 +266,10 @@ def test_daily_token_budget_guard() -> None:
 
 
 def test_formal_run_requires_verified_assumptions() -> None:
+    unverified = copy.deepcopy(CFG)
+    unverified["quota_assumptions"]["verified"] = False
     with pytest.raises(SystemExit, match="quota_assumptions.verified"):
-        runner.require_verified(CFG)
+        runner.require_verified(unverified)
     cfg = copy.deepcopy(CFG)
     cfg["quota_assumptions"]["verified"] = True
     runner.require_verified(cfg)  # pricing verified in E0

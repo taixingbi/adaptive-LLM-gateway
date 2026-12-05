@@ -173,13 +173,17 @@ HYPOTHESES = ("H0", "H1", "H2_bucket", "H2_window")
 
 def simulate_trial(design: ProbeDesign, *, m: int, delta: str, hypothesis: str, tau_s: float = 60.0,
                    seed: int = 0, latency_s: float = 2.0, dispatch_spread_s: float = 0.5,
-                   minute_offset_s: float = 1.0) -> dict:
-    """Probe throttle fraction for one trial. Conditioners start minute_offset_s into a minute."""
+                   minute_offset_s: float = 1.0, capacity_multiple: float = 1.0) -> dict:
+    """Probe throttle fraction for one trial. Conditioners start minute_offset_s into a minute.
+
+    capacity_multiple > 1 models a provider burst allowance larger than one
+    minute of TPM (refill rate stays TPM per minute)."""
     if hypothesis not in HYPOTHESES:
         raise ValueError(hypothesis)
     rng = random.Random(seed)
     q = design.q_tpm
-    level, last = q, 0.0
+    cap = q * capacity_multiple
+    level, last = cap, 0.0
     pending: list[tuple[float, float]] = []
     window_used: dict[int, float] = {}
     ends: list[float] = []
@@ -188,9 +192,9 @@ def simulate_trial(design: ProbeDesign, *, m: int, delta: str, hypothesis: str, 
         nonlocal level, last
         while pending and pending[0][0] <= t:
             tt, tok = heapq.heappop(pending)
-            level = min(q, level + (tt - last) * q / 60.0 + tok)
+            level = min(cap, level + (tt - last) * q / 60.0 + tok)
             last = tt
-        level = min(q, level + (t - last) * q / 60.0)
+        level = min(cap, level + (t - last) * q / 60.0)
         last = t
 
     def send(t: float, mt: int) -> bool:
@@ -201,7 +205,7 @@ def simulate_trial(design: ProbeDesign, *, m: int, delta: str, hypothesis: str, 
         dur = latency_s * math.exp(rng.gauss(0, 0.15))
         if hypothesis == "H2_window":
             minute = int((t + minute_offset_s) // 60)
-            if window_used.get(minute, 0.0) + res > q:
+            if window_used.get(minute, 0.0) + res > cap:
                 return False
             window_used[minute] = window_used.get(minute, 0.0) + res
             ends.append(t + dur)
@@ -288,7 +292,7 @@ def solve_by_simulation(*, q_tpm: float, q_rpm: float, daily_tokens: float, reps
 
 
 def sweep_pattern(design: ProbeDesign, *, seeds: int = 3, latency_s: float = 2.0, tau_s: float = 60.0,
-                  dispatch_spread_s: float = 0.5, sweep=SWEEP) -> dict:
+                  dispatch_spread_s: float = 0.5, sweep=SWEEP, capacity_multiple: float = 1.0) -> dict:
     """(M_hi - M_lo) probe-throttle difference for every hypothesis and sweep delay."""
     out = {}
     for h in HYPOTHESES:
@@ -296,7 +300,8 @@ def sweep_pattern(design: ProbeDesign, *, seeds: int = 3, latency_s: float = 2.0
         for dl in sweep:
             diffs = []
             for sd in range(seeds):
-                kw = dict(delta=dl, hypothesis=h, seed=sd, latency_s=latency_s, tau_s=tau_s, dispatch_spread_s=dispatch_spread_s)
+                kw = dict(delta=dl, hypothesis=h, seed=sd, latency_s=latency_s, tau_s=tau_s, dispatch_spread_s=dispatch_spread_s,
+                          capacity_multiple=capacity_multiple)
                 diffs.append(simulate_trial(design, m=design.m_hi, **kw)["probe_throttle"]
                              - simulate_trial(design, m=design.m_lo, **kw)["probe_throttle"])
             out[h][str(dl)] = sum(diffs) / len(diffs)
