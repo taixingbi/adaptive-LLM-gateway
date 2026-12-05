@@ -252,7 +252,7 @@ def pilot_gate(effects: dict, regime: dict, flags: list[str]) -> dict:
 def run_campaign(client, design: ProbeDesign, trials: list[TrialSpec], *, out_dir: Path, model_id: str,
                  conditioner_prompt: str, probe_prompt: str, cooldown_s: float = 150.0, align_to_minute: bool = True,
                  ledger=None, exp_id: str = "E1L", pricing: dict | None = None, sleep=time.sleep,
-                 before_trial=None) -> list[dict]:
+                 before_trial=None, trial_fn=None) -> list[dict]:
     """Run trials in order; skip trial_ids already in trials.jsonl (resume)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     tpath = out_dir / "trials.jsonl"
@@ -278,7 +278,7 @@ def run_campaign(client, design: ProbeDesign, trials: list[TrialSpec], *, out_di
                 ledger.mark(exp_id, "stopped-budget", reason=why)
                 break
         sleep(cooldown_s)
-        m = run_trial(client, design, spec, model_id=model_id, conditioner_prompt=conditioner_prompt,
+        m = (trial_fn or run_trial)(client, design, spec, model_id=model_id, conditioner_prompt=conditioner_prompt,
                       probe_prompt=probe_prompt, out_path=out_dir / "requests.jsonl", align_to_minute=align_to_minute,
                       sleep=sleep)
         m["validity_flags"] = trial_validity(m)

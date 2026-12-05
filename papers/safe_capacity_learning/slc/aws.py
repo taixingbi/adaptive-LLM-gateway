@@ -36,12 +36,12 @@ def aws_config() -> dict:
 
 def check_target(cfg: dict) -> None:
     region, model = cfg["bedrock_region"], cfg["model_id"]
-    if region != "us-east-2":
-        raise SystemExit(f"bedrock_region must be us-east-2 for this study, got {region}")
+    if region != "us-east-1":
+        raise SystemExit(f"bedrock_region must be us-east-1 for this study, got {region}")
     if not model.startswith("us."):
         raise SystemExit(
             f"model_id {model!r} is not a US cross-region inference profile; "
-            "use us.amazon.nova-micro-v1:0, never amazon.nova-micro-v1:0 on demand in us-east-2"
+            "use us.amazon.nova-micro-v1:0, never amazon.nova-micro-v1:0 on demand"
         )
 
 

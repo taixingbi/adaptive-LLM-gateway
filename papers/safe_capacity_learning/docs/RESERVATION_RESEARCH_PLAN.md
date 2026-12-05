@@ -95,4 +95,7 @@ before any formal run. Neither the shield nor the guardrails guarantee zero
 
 | Date | Change | Reason |
 |---|---|---|
-| — | — | — |
+| 2026-12-05 (before any E1-L data) | E1-L ladder starts at 1.2× TPM, then 2× and 3× (see `e1l.py`) | Simulation: a burst allowance ≥ 1.25× TPM erases every effect at one 1.2× rung |
+| 2026-12-05 12:50 UTC (before any E1-L data) | Burst dispatcher → `mpdispatch` (8 processes; connections opened 20 s before the burst with zero-token maxTokens = 10,001 requests that Bedrock rejects). New stages `S3b`, `E1L_ladder_mp`, `E1L_formal_mp` in `overnight_mp.py`. Designs, the spread ≤ 0.25 × duration rule, seeds and verdict rules are unchanged. | S3 (real): the threaded dispatcher spread 1,000 requests over 5.3 s (39 connection errors); only 50 requests met the rule, so E1-L was `blocked-design`. |
+| 2026-12-05 13:55 UTC (mid-formal, after 8 of 70 trials) | `mpdispatch` warm-ups staggered over 15 s (they had started all at once). Applies from the next trial; trials before this keep their validity flags. | Trial `formal-r1-during-M_hi`: 383 warm-up connect errors, 55 warm-ups still running at fire time, spread 5.24 s → excluded by the pre-declared rule |
+| 2026-12-05 | Source region us-east-1 (was us-east-2) | us-east-2 applied quotas read 0 (E0.1); us-east-2 had been hard-coded in commit 72a865c |

@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     adaptive_slo_fail_threshold: float = 0.25
 
     # Bedrock runtime region. Empty = same as aws_region (the original setup).
-    # The learning-controller study targets us-east-2 with the US CRIS profile.
+    # The learning-controller study targets us-east-1 (source region) with the US CRIS profile.
     bedrock_region: str = ""
 
     # Safe contextual bandit (bandit-slo). Defaults live in app.capacity.defaults;

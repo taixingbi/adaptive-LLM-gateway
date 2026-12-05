@@ -1,6 +1,6 @@
 # Real-Bedrock settings for this study. Runner refuses to execute if these
 # differ from what the preflight observed.
-bedrock_region: us-east-2
+bedrock_region: us-east-1               # 2026-12-05 standardized (was us-east-2; never used for a real run)
 model_id: us.amazon.nova-micro-v1:0     # US cross-region inference profile. Never amazon.nova-micro-v1:0 here.
 gateway_region: us-east-1               # existing dev stack (API Gateway, ECS, Redis, S3)
 terraform_dir: terraform/envs/dev

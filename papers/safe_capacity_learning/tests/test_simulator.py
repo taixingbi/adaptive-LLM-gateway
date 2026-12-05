@@ -58,7 +58,7 @@ def test_run_metadata_complete(runs) -> None:
         meta = json.loads(_read(out, p, "metadata.json"))
         assert all(k in meta for k in REQUIRED_METADATA)
         assert meta["model_id"] == "us.amazon.nova-micro-v1:0"
-        assert meta["aws_region"] == "us-east-2"
+        assert meta["aws_region"] == "us-east-1"
         assert meta["backend"] == "simulator"
         assert len(meta["git_commit"]) >= 7
     for fname in ("requests.jsonl", "controller.jsonl", "capacity_trace.csv", "phase_trace.csv", "summary.json"):

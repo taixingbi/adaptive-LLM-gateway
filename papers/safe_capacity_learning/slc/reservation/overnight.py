@@ -2,7 +2,7 @@
 
 Stages write raw events incrementally to experiments/runs/reservation/aws/overnight/<exp_id>/
 and are skipped on resume once marked done. Nothing here runs as root: the
-Bedrock client is built from the configured least-privilege invoke profile.
+Bedrock client is built from the configured invoke profile (temporary STS credentials).
 """
 
 from __future__ import annotations

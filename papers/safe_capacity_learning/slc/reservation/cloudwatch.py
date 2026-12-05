@@ -73,7 +73,7 @@ def _q(qid: str, metric: str, dims: list[dict], period_s: int, stat: str) -> dic
 
 @dataclass
 class CloudWatchCollector:
-    client: object  # boto3 cloudwatch client (region us-east-2)
+    client: object  # boto3 cloudwatch client (source region, us-east-1)
     model_id: str
     out_path: Path
     period_s: int = 60

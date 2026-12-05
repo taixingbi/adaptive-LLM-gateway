@@ -122,12 +122,12 @@ def test_win_rules() -> None:
 
 
 # -- AWS guardrails -----------------------------------------------------------
-def test_target_must_be_us_east_2_cris_profile() -> None:
-    aws.check_target({"bedrock_region": "us-east-2", "model_id": "us.amazon.nova-micro-v1:0"})
+def test_target_must_be_us_east_1_cris_profile() -> None:
+    aws.check_target({"bedrock_region": "us-east-1", "model_id": "us.amazon.nova-micro-v1:0"})
     with pytest.raises(SystemExit):
-        aws.check_target({"bedrock_region": "us-east-2", "model_id": "amazon.nova-micro-v1:0"})
+        aws.check_target({"bedrock_region": "us-east-1", "model_id": "amazon.nova-micro-v1:0"})
     with pytest.raises(SystemExit):
-        aws.check_target({"bedrock_region": "us-east-1", "model_id": "us.amazon.nova-micro-v1:0"})
+        aws.check_target({"bedrock_region": "us-east-2", "model_id": "us.amazon.nova-micro-v1:0"})
 
 
 def test_preflight_without_execute_calls_nothing(capsys) -> None:
@@ -137,7 +137,7 @@ def test_preflight_without_execute_calls_nothing(capsys) -> None:
     res = aws.run_preflight(execute=False, runner=boom)
     assert res.status == "not_run"
     out = capsys.readouterr().out
-    assert "aws bedrock-runtime converse --region us-east-2 --model-id us.amazon.nova-micro-v1:0" in out
+    assert "aws bedrock-runtime converse --region us-east-1 --model-id us.amazon.nova-micro-v1:0" in out
 
 
 def _fake_runner(smoke_stderr: str | None, calls: list):
@@ -179,11 +179,11 @@ def test_stale_or_failed_preflight_refused(tmp_path) -> None:
     with pytest.raises(SystemExit):
         aws.require_fresh_preflight(cfg, p)
     old = (datetime.now(timezone.utc) - timedelta(hours=7)).isoformat()
-    p.write_text(json.dumps({"status": "ok", "checked_at": old, "region": "us-east-2", "model_id": "us.amazon.nova-micro-v1:0"}))
+    p.write_text(json.dumps({"status": "ok", "checked_at": old, "region": "us-east-1", "model_id": "us.amazon.nova-micro-v1:0"}))
     with pytest.raises(SystemExit):
         aws.require_fresh_preflight(cfg, p)
     p.write_text(json.dumps({"status": "quota_blocked", "checked_at": datetime.now(timezone.utc).isoformat(),
-                             "region": "us-east-2", "model_id": "us.amazon.nova-micro-v1:0"}))
+                             "region": "us-east-1", "model_id": "us.amazon.nova-micro-v1:0"}))
     with pytest.raises(SystemExit):
         aws.require_fresh_preflight(cfg, p)
 
@@ -194,17 +194,17 @@ def test_classify_errors() -> None:
     assert aws.classify_error("AccessDeniedException") == "access_denied"
 
 
-def test_plan_targets_us_east_2_and_executes_nothing(monkeypatch) -> None:
+def test_plan_targets_us_east_1_and_executes_nothing(monkeypatch) -> None:
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no subprocess")))
     monkeypatch.setattr(subprocess, "check_call", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no subprocess")))
     steps = aws.plan(["aws_smoke"], ["safe_contextual_bandit"], [1], campaign="t")
     s = steps[0]
     assert "-var=admission_policy=bandit-slo" in s["deploy"]
-    assert "-var=bedrock_region=us-east-2" in s["deploy"]
+    assert "-var=bedrock_region=us-east-1" in s["deploy"]
     assert "-var=platform_tpm_budget=100000" in s["deploy"]
     assert s["tokens"]["total_upper"] < 50_000
     for bg in aws.plan(["provider_contraction"], ["rule_based_adaptive"], [1], campaign="t")[0]["background"]:
-        assert bg[bg.index("--region") + 1] == "us-east-2"
+        assert bg[bg.index("--region") + 1] == "us-east-1"
         assert bg[bg.index("--model") + 1] == "us.amazon.nova-micro-v1:0"
 
 

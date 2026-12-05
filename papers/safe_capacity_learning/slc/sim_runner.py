@@ -13,7 +13,7 @@ from slc.paths import RUNS_DIR
 from slc.simulator import GatewaySimConfig, ProviderConfig, simulate
 from slc.workloads import Workload, generate_arrivals, load_workload
 
-TARGET_REGION = "us-east-2"
+TARGET_REGION = "us-east-1"  # standardized 2026-12-05 (was us-east-2); historical sim metadata unchanged
 TARGET_MODEL = "us.amazon.nova-micro-v1:0"
 STATIC_GRID = (50_000, 100_000, 200_000, 400_000, 800_000, 1_200_000, 1_600_000, 2_000_000)
 

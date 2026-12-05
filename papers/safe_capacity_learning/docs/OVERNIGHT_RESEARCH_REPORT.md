@@ -1,213 +1,217 @@
 # Overnight research report — 2026-12-05
 
-**Authorization window:** 04:23–12:23 UTC.
-**Stopped at:** 04:25 UTC, on a hard credential blocker. Offline work was
-completed afterwards.
+All times are New York time (EST, UTC−5).
+
+| Window | Authorized | Ran | Outcome |
+|---|---|---|---|
+| 1 | 23:23 (Dec 4) – 07:23 | 23:23 – 23:25 | Stopped: `quotashift-x1-operator` could not invoke Bedrock. 1 request, 0 tokens. |
+| 2 | 07:32 – 15:32 | 07:32 – 13:10 | Completed S1, S2, S3, S3b, the E1-L ladder and E1-L formal (70/70 trials). Budget totals carry over from window 1. |
 
 ## 1. Executive summary
 
-- **No E1, E1-L or E2 measurement was made.** The only authorized
-  least-privilege identity for invoking Bedrock is `quotashift-x1-operator`
-  (account 751605536513), and it is **not allowed to call Bedrock**. Its
-  first smoke request returned
-  `AccessDeniedException: … not authorized to perform bedrock:InvokeModelWithResponseStream on …/inference-profile/us.amazon.nova-micro-v1:0 because no identity-based policy allows the bedrock:Invo…`.
-- Root, the `quotashift-x1-owner` user (not least-privilege) and the
-  corporate SSO profile were deliberately **not** used. No IAM changes were
-  made.
-- **Completed:**
-  - E0.2 region migration to **us-east-1**, with applied quotas **verified**
-    (8M TPM, 4,000 RPM; two identical readings 50 minutes apart).
-  - Pricing verified.
-  - The full overnight pipeline built and tested: ledger, manifest, smoke,
-    calibration, dispatch-capability test, E1-L ladder pilot, formal sweep
-    and verdicts. It runs unattended once the operator role can invoke
-    Bedrock.
-  - Simulation studies showing what E1-L can and cannot resolve.
-- **AWS cost tonight:** $0.00. **Tokens:** 0. **Requests:** 1 (denied).
+- **Region root cause.** us-east-2 was hard-coded in the study code (commit `72a865c`, 2026-12-04). Nothing in the AWS environment selected it (§2).
+- **Environment.** Everything ran as `ResearchAdmin`, using temporary STS credentials through the `research-admin` profile, in the personal management account 751605536513. The source region was us-east-1. The applied quotas were verified before any traffic (§3).
+- **Main result (pre-declared E1-L test, real Bedrock).** Large `max_tokens` reservations did **not** throttle the probes at any delay:
+  - Conditioners with `max_tokens` = 10,000 reserved a median **1.97×** the 8M TPM quota at once (minimum 1.08×).
+  - **0 of 3,400** probes were throttled in 34 valid large-reservation trials, against 0 in the controls.
+  - Every delay cell is *absent*. The pre-declared verdict label is "H0 supported". Read it as **no reservation-induced throttling up to about 2× TPM**; a burst allowance above 2× is not excluded (§5).
+  - The reservation ladder found no onset at 1.2× or 2× TPM.
+- **Exploratory finding (not pre-declared).** Large `max_tokens` brought on server-side **HTTP 503 "Service capacity limit has been reached"** errors:
+  - 336 conditioners in large-reservation (M_hi) trials, against **0** in control trials.
+  - In matched pairs, M_hi had more 503s in 14 and the control never did (25 ties); exact sign test p = 1.2 × 10⁻⁴.
+  - The effect is small: on average 0.57 percentage points of conditioners (95% CI 0.16–0.98) (§6).
+- **CloudWatch.** Per-minute data appeared a median **10 s** after each minute ended (p90 18 s), and no value was ever revised. `EstimatedTPMQuotaUsage` matched the tokens actually consumed (median ratio 1.00) and never reflected the 15.8M reserved tokens (§7).
+- **Cost.** Bedrock **$3.46**, **60.6M** tokens and **260,281** requests (warm-ups included), plus CloudWatch reads costing $0.05. All of it is within the $20 / 75M / 400k limits (§9).
+- **E2 not run.** It needs the gateway as the foreground workload, and no gateway is deployed in this account (§10).
 
-## 2. Most important findings
+## 2. Root cause of the previous region selection
 
-| Category | Finding |
+| Checked | Finding |
 |---|---|
-| **Confirmed (AWS, read-only)** | us-east-1 applied quotas for Nova Micro cross-region inference: **8,000,000 TPM, 4,000 RPM, 5.76B tokens/day; cross-model 150M tokens/day.** Two identical, error-free readings: about 03:35 and 04:23 UTC. |
-| **Confirmed (AWS, read-only)** | us-east-2 applied quotas still read **0 / 0 / 0**, with no `ErrorReason`, since about 03:20 UTC (they read 8M / 400 / 207M at about 03:15). |
-| **Confirmed (AWS)** | us-east-1 on-demand price: Nova Micro input $0.035 / 1M, output $0.14 / 1M (Price List API). |
-| **Confirmed (AWS)** | `quotashift-x1-operator` lacks `bedrock:InvokeModelWithResponseStream`. Neither non-root role can read CloudWatch (`ListMetrics` / `GetMetricData` denied). The read-only role can read Service Quotas in us-east-1 but not us-east-2. |
-| **Preliminary (E0, 2026-12-04, n = 3 tiny calls, us-east-2)** | `EstimatedTPMQuotaUsage` equalled input + output (10 = 7 + 3 per call), not input + maxTokens. That fits AWS's statement that the metric excludes reservations, and burndown = 1. Streaming TTFT was 452–507 ms. Traffic is reported under `ModelId=us.amazon.nova-micro-v1:0`. |
-| **Simulation (not AWS)** | E1-L cannot separate H0 from H1 if Bedrock allows bursts ≥ **1.25× TPM**: separation falls from 0.34 to 0 at a 1.2× design. The pilot was therefore redesigned as a reservation ladder (1.2× / 2× / 3× TPM). |
-| **Simulation** | H0 vs H1 needs request duration ≫ burst dispatch spread (gap 0.78 at 2–4 s durations with spread ≤ 0.5 s). H1 vs H2-bucket needs **short** requests (gap 0.5–0.8 at ≤ 1 s, 0 at 4 s). The two questions may need two request-length regimes. |
-| **Simulation** | Power of the pre-declared verdict rules: with 5 repetitions per (delay, arm), every hypothesis is recovered (P = 1.00). With 3, H1 drops to 0.75. With 2, none reliably (0.25–0.52, except H0 = 1.0). A 2-rep pilot can screen the operating regime but not decide between hypotheses. |
+| `AWS_REGION`, `AWS_DEFAULT_REGION` | Not set in the shell. |
+| `~/.aws/config` | Every profile has `region = us-east-1`; the SSO session region is also us-east-1. |
+| Experiment YAML | `experiments/configs/reservation_e1.yaml` had `target.region: us-east-2`. `experiments/configs/aws.yaml` had `bedrock_region: us-east-2`. |
+| Hard-coded values | `slc/aws.py::check_target` rejected any region other than us-east-2. `slc/sim_runner.py` had `TARGET_REGION = "us-east-2"`. |
+| SDK initialization | Every client takes its region from those configs (`make_bedrock_client(cfg[...region])`); none relies on the SDK default. |
+| Git history | All of these values were introduced in `72a865c` ("Add safe capacity learning study and E1 reservation harness", 2026-12-04). That commit also documents us-east-2 in `gateway/app/config.py` ("The learning-controller study targets us-east-2"). The terraform envs (dev, qa, prod) use us-east-1. |
+| E0 manifests | `e0_readiness.json` and `e0_readiness_attempt1_account_verification.json` both record `region: us-east-2`, which came from `reservation_e1.yaml`. |
 
-## 3. Real AWS measurements
+**Root cause:** a value hard-coded in the study's own configuration and guard code, first committed in `72a865c`. The repository does not record why us-east-2 was chosen.
 
-| Measurement | Value | Source |
+**Fix (2026-12-05):**
+- `reservation_e1.yaml` and `overnight.yaml` already used us-east-1 (E0.2). `aws.yaml`, `slc/aws.py`, `slc/sim_runner.py`, the `gateway/app/config.py` comment and the tests now use us-east-1, with comments.
+- Historical run data and manifests are unchanged. `docs/research_iam_policy.json` (least-privilege, superseded) still lists us-east-2 ARNs and is kept as a historical record.
+
+## 3. Verified environment (window 2, before any traffic)
+
+| Item | Verified value | How |
 |---|---|---|
-| Applied quotas, us-east-1 | 8M TPM, 4,000 RPM, 5.76B tokens/day, cross-model 150M/day | `experiments/runs/reservation/quota_readings.jsonl` |
-| Applied quotas, us-east-2 | 0 / 0 / 0 (150M cross-model) | same |
-| Pricing, us-east-1 | $0.035 / $0.14 per 1M (input / output) | Price List API, USE1-NovaMicro-* |
-| Operator role invoke | denied (1 request, HTTP 403, 0 tokens) | `experiments/runs/reservation/aws/overnight/S1_smoke/requests.jsonl` |
-| E0 (us-east-2, yesterday) | 4 calls: converse 447 ms; stream TTFT 452 and 507 ms | `e0_readiness*.json`, `e0_cloudwatch.jsonl` |
+| Identity | `arn:aws:sts::751605536513:assumed-role/ResearchAdmin/research-admin` | `sts get-caller-identity` |
+| Account | 751605536513: management account of its own organization (FeatureSet ALL); no SCPs attached | `organizations describe-organization`, `list-policies-for-target` |
+| Credentials | Temporary STS credentials (12 h). Source user `research-user` may only assume `ResearchAdmin`. Root and corporate SSO were not used. | `research-user` denied `s3:ListBuckets` |
+| Permissions | `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`, `cloudwatch:GetMetricData`, `servicequotas:GetServiceQuota`: allowed | `iam simulate-principal-policy` |
+| Source region | us-east-1 (profile, `overnight.yaml` `source_region`) | `aws configure get region` |
+| Inference profile | `us.amazon.nova-micro-v1:0` ACTIVE; destinations: us-east-1, us-west-2, us-east-2 foundation models | `bedrock get-inference-profile` |
+| Base model | `amazon.nova-micro-v1:0` ACTIVE; ON_DEMAND and INFERENCE_PROFILE | `bedrock get-foundation-model` |
 
-No throughput, throttling or reservation measurements exist yet.
+The **source region** (us-east-1) is where requests are sent and where the quota is applied. The **destination regions** (us-east-1, us-east-2, us-west-2) are chosen internally by Bedrock cross-region inference for each request. The client never chooses or observes them.
 
-## 4–5. Hypotheses
+## 4. Verified quotas (applied, us-east-1, `research-admin`, 07:34)
 
-| Hypothesis | Status | Why |
-|---|---|---|
-| H0: reservation has no measurable effect | **untested** | no E1-L data |
-| H1: held while in flight, replenished at completion (AWS wording) | **untested** | no E1-L data |
-| H2-bucket: delayed replenishment (alternative, not documented) | **untested** | — |
-| H2-window: reservations count for the whole minute (alternative, not documented) | **untested** | — |
-| CloudWatch does not see reservations | **preliminary support**, n = 3 | E0 calls only. Not testable tonight: CloudWatch reads denied for non-root roles. |
+| Quota | Code | Applied | AWS default (reference only) |
+|---|---|---:|---:|
+| Cross-region tokens per minute (Nova Micro) | L-DC7FF66C | **8,000,000** | 8,000,000 |
+| Cross-region requests per minute (Nova Micro) | L-3F110E0F | **4,000** | 4,000 |
+| Model tokens per day (doubled for cross-region) | L-D2912E70 | **5,760,000,000** | 5,760,000,000 |
+| Cross-model tokens per day | L-E3F10727 | **150,000,000** | 700,000,000 |
 
-Nothing is rejected or supported on real data.
+Three readings were identical (22:32 and 23:23 on Dec 4, then 07:34). Designs use the applied values; for cross-model tokens per day, the applied value is lower than the default.
 
-## 6. Statistical confidence intervals
+## 5. Real Bedrock results
 
-None for real data. The design's pre-declared rules are in
-`slc/reservation/e1l.py`:
-- t-based 95% CI on paired (M_hi − M_lo) probe-throttle differences;
-- minimum detectable difference (MDE) 0.19;
-- a cell is *present* if the lower CI bound is > 0 and the mean is ≥ MDE;
-  *absent* if the upper CI bound is < MDE; otherwise *inconclusive*.
+### 5.1 Calibration and dispatch
 
-Simulated power is in §2 and `sim_e1l_power.png`.
-
-## 7. Reservation release behaviour
-
-**Not measured.** The probe timing sweep (during, 0, 1, 5, 15, 30, 60 s
-after completion, each in a separate matched trial) is implemented and
-tested end to end. It ran against a thread-safe, real-time **synthetic**
-quota model (`FakeQuotaClient`), where the executor reproduces the H0, H1
-and H2-bucket signatures (`tests/test_e1l_executor.py`).
-
-## 8. CloudWatch observability limitations
-
-| Limitation | Source |
+| Stage | Result |
 |---|---|
-| `EstimatedTPMQuotaUsage` "does not reflect the reservation-based token consumption that drives throttling decisions" | AWS docs |
-| Period 60 s; reporting delay undocumented; measured only as an upper bound (≤ 391 s) | E0 |
-| Cross-region traffic appears under the profile ID, not the base model ID | E0 |
-| No authorized non-root identity can read CloudWatch, so the delay measurement and the information-gap study (priorities 3–4) are blocked | tonight |
+| S1 smoke (32 sequential requests, 4 treatments) | 32/32 succeeded; 384 input and ~100 output tokens; time to first token p50 341–363 ms; valid |
+| S2 long input (5 × ~15k tokens) | End-to-end 1.16–1.35 s; `max_tokens` 10,000 accepted, 10,001 rejected with ValidationException before inference (0 tokens) |
+| S3 threaded dispatcher | Spread 0.04 / 0.27 / 0.86 / 5.30 s at 50 / 200 / 500 / 1,000 requests. Only 50 requests met the pre-declared rule (spread ≤ 0.25 × duration), so E1-L was `blocked-design`. |
+| S3b multi-process dispatcher (deviation, §11) | Spread 0.09 / 0.21 / 5.07 s at 1,000 / 1,700 / 2,500 requests; duration 1.16 / 2.07 / 2.74 s. Capacity 1,700. The 2,500-request burst had 11 RPM throttles: about 5,000 requests including warm-ups in roughly a minute, over the 4,000 RPM quota. |
 
-## 9. Plots and tables
+Figure: `experiments/plots/reservation/aws/w2_dispatch_capability.png`.
 
-**SIMULATION** (titled as such):
-- `experiments/plots/reservation/simulation/sim_e1l_signatures.png`:
-  predicted sweep signatures at 1× and 2× burst capacity.
-- `experiments/plots/reservation/simulation/sim_e1l_timing_grid.png`:
-  separability vs request duration and dispatch spread.
-- `experiments/plots/reservation/simulation/sim_e1l_power.png`: verdict
-  power vs repetitions.
-- Data: `experiments/summaries/reservation/simulation/e1l_simulation_studies.json`.
+### 5.2 E1-L reservation ladder (2 reps, "during" probe)
 
-**SYNTHETIC** dry run (yesterday):
-`experiments/plots/reservation/synthetic/dry-run/{none,window,inflight}/e1_plot{1..4}_*.png`.
+| Rung | Conditioners × (384 + 10,000) | Probe throttle M_hi / M_lo | Conditioner throttle | Status |
+|---|---|---|---|---|
+| 1.2× TPM | 913 | 0 / 0 | 0 | absent |
+| 2.0× TPM | 1,521 | 0 / 0 | 1 RPM throttle among 3,042 | absent |
+| 3.0× TPM | 2,282 | — | — | not reachable (dispatch capacity 1,700) |
 
-There are no AWS plots.
+Onset: none. Under the pre-declared rule the formal experiment then ran at the highest reachable rung, 2×.
 
-**Simulated power** (P of the correct verdict; between-trial SD 0.10):
+### 5.3 E1-L formal (2× TPM; 7 delays × 2 arms × 5 reps = 70 trials)
 
-| Reps | H0 | H1 | H2-bucket | H2-window |
-|---:|---:|---:|---:|---:|
-| 2 | 1.00 | 0.28 | 0.25 | 0.52 |
-| 3 | 1.00 | 0.75 | 0.98 | 1.00 |
-| 5 | 1.00 | 1.00 | 1.00 | 1.00 |
+Design: 1,521 conditioners (`max_tokens` 10,000 in M_hi, 128 in M_lo) and 100 probes (`max_tokens` 128). Seed 20261205; randomized order; 150 s cooldown; aligned to the minute.
 
-**Simulated burst-capacity robustness** (900-conditioner design, which
-reserves 1.18× TPM): minimum pairwise separation is 0.34 at 1.0×
-capacity, and 0.00 at 1.25×, 1.5×, 2× and 3×.
+| Delay | Valid pairs | Mean M_hi − M_lo probe throttle | 95% CI | Status |
+|---|---:|---:|---|---|
+| during | 4 | 0.000 | [0, 0] | absent |
+| +0 s | 5 | 0.000 | [0, 0] | absent |
+| +1 s | 5 | 0.000 | [0, 0] | absent |
+| +5 s | 5 | 0.000 | [0, 0] | absent |
+| +15 s | 5 | 0.000 | [0, 0] | absent |
+| +30 s | 5 | 0.000 | [0, 0] | absent |
+| +60 s | 5 | 0.000 | [0, 0] | absent |
 
-## 10–11. Cost and tokens
+- **Validity:** 69 of 70 trials are valid. One was excluded by the pre-declared spread rule: `formal-r1-during-M_hi`, spread 5.24 s, before the warm-up stagger fix (§11). That leaves the "during" cell with 4 pairs.
+- **Zero-width CIs:** every paired difference was exactly 0, so the t-intervals have zero width. A per-probe bound is more useful: 0 throttles in 3,400 M_hi probes gives a one-sided 95% upper bound of **0.09%** by the rule of three (ignoring clustering by trial). At the trial level, 0 of 34 M_hi trials had any throttled probe (upper bound 8.8%).
+- **Regime check (pre-declared):**
+  - Planned conditioner reservation: 16.0M = 2.0× TPM. ✓
+  - Measured reservation that actually reached Bedrock (excluding client-side connection failures): median 1.97×, minimum **1.08×** TPM.
+  - Post hoc sensitivity analysis dropping M_hi trials below 1.1× (1 trial): same verdict, all cells absent.
+- **Verdict (pre-declared rule):** "H0 supported (no measurable reservation effect at any delay)".
 
-| Item | Amount |
-|---|---|
-| Bedrock tonight | 1 request (denied), 0 tokens, $0.00 |
-| Bedrock yesterday (E0) | 4 calls, about 40 tokens, < $0.0001 |
-| CloudWatch | 1 GetMetricData sweep yesterday (about 48 metrics): < $0.001. None tonight (access denied). |
-| Infrastructure | none created or modified |
-| Budget remaining | $20.00 / 75M tokens / 399,999 requests (ledger: `experiments/runs/reservation/aws/overnight/ledger.json`) |
+Figures: `w2_formal_effects.png`, `w2_reservation_vs_throttle.png`.
 
-## 12. Tests
+### 5.4 Hypotheses
 
-**268 passing:** gateway 106, loadgen 8, study 154. 33 are new tonight:
-- `tests/test_e1l_executor.py`: the threaded executor against a real-time
-  synthetic quota model, verdict rules, the ladder, resume, and budget
-  stop;
-- plus updated E0.1 tests.
-
-## 13. Remaining blockers
-
-1. **Bedrock invoke permission** for a non-root research identity. You
-   would need to grant `quotashift-x1-operator`, or a new dedicated role,
-   at least:
-   - `bedrock:InvokeModelWithResponseStream` and `bedrock:InvokeModel` on
-     `arn:aws:bedrock:us-east-1:751605536513:inference-profile/us.amazon.nova-micro-v1:0`
-     and the three destination foundation-model ARNs;
-   - `cloudwatch:GetMetricData` and `cloudwatch:ListMetrics` for the
-     CloudWatch work.
-
-   See `docs/research_iam_policy.json`. Not applied, by design.
-2. us-east-2 applied quotas are 0 (unexplained; support case if needed).
-   The study runs in us-east-1.
-3. The paper's gateway account (646821141010) is not reachable from this
-   machine, and the gateway may not be deployed in this account. E2 (the
-   gateway as foreground) therefore needs either deployment approval in
-   751605536513 or access to 646821141010.
-4. Unknown before E1-L can be finalised:
-   - laptop burst-dispatch capability (S3 measures it);
-   - request duration at the chosen input length (S2 and S3);
-   - Bedrock's burst allowance (the ladder measures it).
-
-## 14. Recommended next steps
-
-Once invoke permission exists, one command runs everything, guarded by the
-ledger and resuming from checkpoints:
-
-```
-cd papers/safe_capacity_learning && ../../.venv/bin/python -m slc.reservation overnight --execute
-```
-
-| Stage | What it does | Approximate size |
+| Hypothesis | Status | Basis |
 |---|---|---|
-| S1 smoke | 32 requests | about $0.001 |
-| S2 calibration | 5 × ~20k-token input + 1 rejected `max_tokens=10001` request | about $0.004 |
-| S3 dispatch | bursts of 50 / 200 / 500 / 1,000 at max_tokens 128, far below TPM | about 1.1M tokens, $0.05 |
-| Re-solve | design from the measured duration and dispatch spread | — |
-| E1-L reservation ladder | 1.2× / 2× / 3× TPM rungs reachable within dispatch capability, 2 reps | about 10–15M tokens, under $1 |
-| E1-L formal | 7 delays × 2 arms × 5 reps at the onset rung | about 60–70M tokens (bounded by the 75M/day cap; continues the next day if needed), about $3–5 |
-| Analysis | pre-declared verdicts | — |
+| H1: reservations held while in flight (AWS wording) | **Not supported at ≤ 2× TPM** | No throttling while 1.08–1.97× TPM was reserved at once |
+| H2-bucket: delayed replenishment | Not supported at ≤ 2× | All post-completion cells absent |
+| H2-window: held for the whole minute | Not supported at ≤ 2× | Same |
+| H0: no measurable reservation effect | **Consistent with the data up to ~2× TPM** | The pre-declared label; it cannot exclude a burst allowance > 2× |
+| CloudWatch does not show reservations | **Supported** | §7 |
 
-If the ladder shows no onset even at the highest reachable rung, the result
-is "no reservation-induced throttling up to k × TPM". It is **not** "H0
-true". The next diagnostic would be a smaller-burst design with longer
-requests (simulation: H0 vs H1 needs duration ≫ spread).
+The data cannot separate two explanations:
+- **(a)** the documented reservation mechanism exists, but Bedrock's burst capacity for this quota is at least 2× TPM;
+- **(b)** reservations are not charged as `input + max_tokens` at admission.
 
-## 15. Implications for the new paper
+Both imply the same practical point for a gateway: at up to 2× nominal TPM, `max_tokens` headroom did not cause 429s.
 
-- The paper's central empirical question still has no data. Nothing
-  tonight supports or refutes hidden reservation pressure.
-- Two design results from simulation should shape the paper's method
-  section regardless of outcome:
-  1. A reservation effect is only identifiable if the experiment reserves
-     **more than Bedrock's (unknown) burst allowance**. A null at one rung
-     is therefore uninformative. The ladder is the right first measurement.
-  2. Distinguishing in-flight release (H1) from delayed release
-     (H2-bucket) needs a different request-length regime from detecting
-     reservation effects at all.
-- CloudWatch's own documentation already concedes it does not expose
-  reservations. The information-gap claim (O2 vs O3) still needs E2-style
-  data and CloudWatch read access.
-- The learning-controller comparison (E3/E4) should stay deferred until E1-L
-  establishes whether a reservation effect exists at gateway-relevant
-  scales.
+## 6. Exploratory finding: 503 "Service capacity limit" scales with `max_tokens`
 
-## Manifest
+Not pre-declared; reported as exploratory.
 
-- `experiments/runs/reservation/aws/overnight/manifest.jsonl`: one entry
-  (S1, blocked) with config, git commit, account, region, quotas,
-  timestamps, usage, validation and raw path.
-- `experiments/runs/reservation/aws/overnight/ledger.json`: totals and
-  experiment status.
+| Arm | Conditioners | HTTP 503 | Client-side connection failures | Trials with any 503 |
+|---|---:|---:|---:|---:|
+| M_lo (128) | 58,103 | **0** | 2,597 | 0 / 39 |
+| M_hi (10,000) | 58,103 | **336** | 3,214 | 14 / 39 |
 
-These run directories are git-ignored, so keep a copy.
+- **Paired test:** over 39 ladder and formal pairs, M_hi had more 503s in 14 and M_lo never did (25 ties). Exact two-sided sign test **p = 1.2 × 10⁻⁴**. The mean paired difference is 0.57 percentage points (95% t-CI 0.16–0.98 pp).
+- **What differs between arms:** the request count and the consumed tokens are the same in both arms (~100 output tokens). Only `max_tokens` differs.
+- **Interpretation (tentative):** the serving fleet, not the quota system, may react to large `max_tokens`, for example by reserving capacity for long outputs.
+- **Probes unaffected:** probes were not affected by these 503s.
+- **What would confirm it:** a pre-declared replication.
+
+Figure: `w2_exploratory_503.png`.
+
+**Client-side noise.** `EndpointConnectionError` and `SSLError` happened in both arms (2,597 vs 3,214), carry no HTTP status, and came from the laptop or network. Time to first token was distorted in the same episodes, so it is not reported as an effect.
+
+## 7. CloudWatch observability
+
+| Measurement | Value |
+|---|---|
+| Reporting delay, `Invocations` per minute (first poll that returned the minute, minus the minute's end) | Median **10.0 s**, p90 18.2 s, n = 180 minutes. Resolution 20 s (poll interval). The 60 s maximum is a minute that had ended before the monitor started. |
+| Revisions after first appearance | **0** of 180 minutes |
+| `EstimatedTPMQuotaUsage` ÷ client-measured consumption (input + output), active minutes | Median **1.00** (n = 98). Extremes come from minute-boundary misalignment. |
+| Reserved tokens at once in M_hi minutes | ~15.8M, against a CloudWatch estimate of ~0.8M for the same minutes |
+
+CloudWatch reports consumption (input + output). It does not report what `max_tokens` reserved, consistent with AWS's statement that the metric "does not reflect the reservation-based token consumption". A gateway that relies on CloudWatch alone cannot see reservation headroom.
+
+Figure: `w2_cloudwatch_gap.png` (exploratory).
+
+## 8. Plots and data
+
+All plots are from real Bedrock data, in `experiments/plots/reservation/aws/`:
+- `w2_dispatch_capability.png`
+- `w2_reservation_vs_throttle.png`
+- `w2_formal_effects.png`
+- `w2_exploratory_503.png`
+- `w2_cloudwatch_gap.png`
+
+Summary data: `experiments/summaries/reservation/aws/window2_summary.json`. Regenerate with `python -m slc.reservation.report_window2`.
+
+Raw data (git-ignored; keep a copy): `experiments/runs/reservation/aws/overnight/`. It contains:
+- `requests.jsonl` and `warmup.jsonl` for each stage;
+- `trials.jsonl` for the ladder and formal stages;
+- `CW_delay/observations*.jsonl`;
+- `ledger.json` and `manifest.jsonl`.
+
+## 9. Cost and consumption (windows 1 + 2, from the ledger)
+
+| Item | Used | Limit |
+|---|---:|---:|
+| Requests (including ~129k zero-token warm-ups) | 260,281 | 400,000 |
+| Tokens (input 47.9M + output 12.7M) | 60.6M | 75M per day |
+| Bedrock cost | $3.46 | $20 |
+| **Total cost** | **$3.51** | $20 |
+| CloudWatch `GetMetricData` (5,290 metrics) | $0.05 | (counted in the $20) |
+| Runtime, window 2 | 5 h 38 min (07:32–13:10) | 8 h |
+| Infrastructure | IAM: `ResearchAdmin` role and `research-user` only. Nothing else created. | — |
+
+## 10. Remaining blockers and gaps
+
+1. **3× rung and above.** The laptop dispatcher tops out at about 1,700 requests in flight at once. Testing whether a burst allowance exists between 2× and N× needs higher concurrency: several client hosts, or longer requests with fewer conditioners.
+2. **E2 (hidden reservation pressure through the gateway).** Not run. No gateway is deployed in 751605536513, and the paper's account (646821141010) is not reachable from this machine. Given §5, E2 at ≤ 2× TPM would also be expected to show no 429 effect. The 503 signal (§6) is the more promising thing to carry into E2.
+3. **Client network noise.** About 5% of conditioners failed to connect, client-side, in some trials. It did not affect the pre-declared outcome but it adds noise to latency.
+4. **Root access keys** are still present in the `default` profile. Delete them and enable MFA on root.
+
+## 11. Deviations from the pre-declared plan
+
+All are logged in `docs/RESERVATION_RESEARCH_PLAN.md` → Deviations, and all were made before the data they affect.
+
+| When | Change |
+|---|---|
+| 07:50 | Burst dispatcher → `mpdispatch`: 8 processes, connections opened in advance with zero-token requests rejected by validation. Designs, rules and seeds unchanged. |
+| 08:55 (after 8 of 70 formal trials) | Warm-ups staggered over 15 s. Connection errors 383 → 0; one earlier trial stays excluded. |
+| Analysis | Reservation that reached Bedrock computed from raw events, because the executor's `conditioner_reserved_admitted` also counts requests that never connected. Used for the figure and a post hoc sensitivity check only. |
+
+## 12. Recommended next experiments
+
+1. **Replicate the 503 effect with a pre-declared design.** Run M_hi vs M_lo at 1× and 2× TPM, and add a mid arm (`max_tokens` 2,000) to test dose-response. The primary outcome is the paired 503 share. About 10M tokens.
+2. **Find the burst allowance.** Run the ladder at 3–5× TPM from two or more client hosts, or use 20k-token inputs with `max_tokens` 10,000 to raise the reservation per request (about 30k each, so 3× ≈ 800 requests). Watch whether consumption confounds H0 (input tokens are billed).
+3. **Sustained reservation.** Instead of single bursts, hold 1.5–2× TPM of reservations continuously for 3–5 minutes. That separates a one-off burst allowance from a sustained limit.
+4. **E2 in a deployed gateway**, once deployment is approved. Measure 503 and latency for gateway traffic next to an M_hi-style background, rather than 429s.
+5. **Learning controller (E3/E4).** Still deferred, but the evidence changed: at ≤ 2× TPM, quota throttling does not depend on `max_tokens`, while service capacity (503) does a little. A controller should track 503s and `max_tokens` exposure, not just TPM.

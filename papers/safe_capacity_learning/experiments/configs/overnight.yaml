@@ -1,11 +1,11 @@
 # Overnight autonomous run, authorized by the user 2026-12-05 (~04:20 UTC).
-started_utc: "2026-12-05T04:23:00+00:00"
+started_utc: "2026-12-05T12:32:02+00:00"    # window 2: resumed after ResearchAdmin was approved (window 1: 04:23-12:23 UTC, blocked on IAM)
 account: "751605536513"            # personal research account
 source_region: us-east-1            # E0.2 migration (us-east-2 applied quotas read 0)
 model_id: us.amazon.nova-micro-v1:0
-identities:                          # existing least-privilege roles; never root, never SSO
-  invoke: quotashift-x1-operator
-  read: quotashift-x1-readonly
+identities:                          # ResearchAdmin via STS (user-approved 2026-12-05); never root, never corporate SSO
+  invoke: research-admin
+  read: research-admin
 verified_quotas:                     # two identical non-zero readings, 03:3x and 04:23 UTC
   tpm: 8000000
   rpm: 4000
