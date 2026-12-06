@@ -1,0 +1,75 @@
+# P3.0: 24-hour temporal-variability pilot. Protocol: docs/EXPERIMENT_PROTOCOL.md; pre-registration: docs/PREREGISTRATION.md.
+#
+# NOT APPROVED. p3.runner refuses every billable call (calibration included) until the owner sets
+# approval.approved: true, approved_by and approved_utc. Editing this file is the approval step.
+study: p3_temporal_variability
+campaign: p3_0_24h
+approval:
+  approved: false
+  approved_by: null
+  approved_utc: null
+  scope: [calibrate, campaign]
+
+account: "751605536513"
+source_region: us-east-1
+model_id: us.amazon.nova-micro-v1:0
+service_tier: on-demand
+identity: null                       # EC2 instance role (no profile, no keys on the host); see docs/EXPERIMENT_PROTOCOL.md §3
+expected_role: slc-capacity-ec2-client   # least-privilege role (policy: ../safe_capacity_learning/docs/research_iam_policy.json); must be re-created: blocker B1
+applied_quotas:                      # verified 2026-12-06 via Service Quotas (us-east-1)
+  tpm: 8000000                       # L-DC7FF66C
+  rpm: 4000                          # L-3F110E0F
+  model_tokens_per_day: 5760000000   # L-D2912E70
+  cross_model_tokens_per_day: 150000000   # L-E3F10727
+pricing_usd_per_million: {input: 0.035, output: 0.14}   # AWS Price List API, USE1-NovaMicro, verified 2026-12-06
+cloudwatch_usd_per_metric: 0.00001
+ec2:
+  instance_type: c7g.medium          # 1 vCPU Graviton3, 2 GiB; phase 2 used <= 0.2 cores at 16 RPS
+  usd_per_hour: 0.0363
+  ipv4_usd_per_hour: 0.005
+  ebs_gb: 20
+  ebs_usd_per_gb_month: 0.08
+  shutdown_behavior: stop            # dead-man stops (not terminates) so EBS data survive
+  dead_man_hours: 27
+
+workload:
+  prompts: 16                        # topics, fixed order (prompt k = request seq mod 16)
+  padding_sentences: 25              # CANDIDATE ~1,000 input tokens; frozen by calibration
+  points: 24                         # CANDIDATE answer length (~380 output tokens); frozen by calibration
+  max_tokens: 1000
+  temperature: 0.0
+  top_p: 1.0
+  streaming: true
+  sdk_retries: 0
+  connect_timeout_s: 10
+  read_timeout_s: 120
+  prompt_cache: none                 # no cachePoint blocks are sent; cache read/write tokens are still recorded
+
+window:
+  count: 48
+  period_s: 1800                     # starts at UTC hh:00:00 and hh:30:00
+  warmup_lead_s: 30                  # 2 zero-token calls (maxTokens 10,001 -> ValidationException, not billed) at S-30 s
+  warmup_calls: 2
+  baseline: {rate_rps: 0.2, duration_s: 300, arrivals: steady}     # 60 requests
+  fixed:    {rate_rps: 0.8, duration_s: 300, arrivals: steady}     # 240 requests; CANDIDATE rate, frozen by calibration
+  drain_s: 120                       # wait for in-flight requests after the fixed phase
+  cloudwatch_fetch_after_s: 900      # CloudWatch window fetch at S+15 min (1-min data, ~6-10 s publication delay)
+  max_in_flight: 32                  # bounded concurrency; a request that would exceed it is recorded as cap_skipped, not sent
+  late_start_tolerance_s: 5          # a window whose start is missed by more is recorded as missed (schedule never shifts)
+  seed: 20261206                     # only used for the order-free steady schedule's prompt rotation start (0)
+
+slo:                                 # pre-registered (docs/PREREGISTRATION.md §4)
+  ttft_ms: 1000
+  tpot_ms: 10
+  e2e_ms: 6000
+
+caps:                                # proposed pilot limits; the most restrictive applies
+  cost_usd_total: 10.0               # Bedrock + CloudWatch + EC2 (accrued)
+  tokens_per_utc_day: 30000000
+  requests_total: 50000
+  duration_h: 24
+safety:
+  cross_model_headroom_tokens: 20000000   # account rolling-24 h usage + remaining worst case must stay 20M below 150M
+  abort_phase_if_429_503_share_over: 0.20  # within a phase, last 30 s, >= 10 finished requests
+  stop_campaign_after_aborted_windows: 3   # consecutive
+  stop_on: [daily_quota_exhausted, AccessDeniedException, UnrecognizedClientException, ExpiredTokenException]

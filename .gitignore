@@ -32,3 +32,8 @@ papers/safe_capacity_learning/experiments/plots/reservation/**/.mplconfig/
 papers/safe_capacity_learning/experiments/plots/reservation/simulation/.mplconfig/
 papers/safe_capacity_learning/experiments/archive/*.tar.gz
 papers/safe_capacity_learning/experiments/plots/capacity/.mplconfig/
+# papers/p3_temporal_variability: raw runs are large; synthetic outputs are not results.
+papers/p3_temporal_variability/experiments/runs/*
+!papers/p3_temporal_variability/experiments/runs/.gitkeep
+papers/p3_temporal_variability/experiments/plots/synthetic/
+papers/p3_temporal_variability/experiments/plots/.mplconfig/
