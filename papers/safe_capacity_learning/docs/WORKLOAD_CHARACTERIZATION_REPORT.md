@@ -32,7 +32,7 @@ Shapes are defined in `REVISED_EXPERIMENT_PROTOCOL.md` §5. Data: `experiments/r
 
 ## 2. Findings
 
-1. **No provider errors** in 11,494 requests. Every window passed every client gate (dispatch lateness p99 ≤ 0.33 ms).
+1. **No provider errors** in 11,454 requests. Every window passed every client gate (dispatch lateness p99 ≤ 0.33 ms).
 2. **Arrival shape barely changed provider latency at this load.** Median TTFT stayed within 272–299 ms across all shapes and reps. The differences between shapes are as large as the differences between reps of the same shape: rep-to-rep spread of TTFT p50 is up to 14 ms, of p95 up to 58 ms. Two reps cannot separate any shape effect of that size.
 3. **The only systematic difference is in what is sent, not in how the provider handles it.** W4 and W6 contain long requests, so their e2e p95 is about 1.7 s instead of about 0.8 s and their actual token rate is 1.75× higher. **The TTFT of long requests (about 300 ms) equals that of short ones.** Prefill of about 1,800 tokens adds no visible time-to-first-token here.
 4. **Clustering long requests in time (W6) did not slow the short requests arriving among them.** Neither did 13-request bursts (W3) slow the requests inside them.

@@ -42,3 +42,15 @@ Each of these is a valid result and will be reported as found:
 - Learning gives no meaningful improvement.
 
 Hypotheses and thresholds are fixed before the confirmatory data exist and are not changed afterwards. Window-2 negative results (no throttling up to 2× TPM) stay in the record unchanged.
+
+## Status update, 2026-12-05 21:40 EST: capacity phase 2
+
+The 1,521-request burst E1-R was discontinued (see the `E1R_PREREGISTRATION.md` addendum). The questions were then tested at realistic gateway loads under `REVISED_PREREGISTRATION.md`. Results are in `REVISED_RESEARCH_RESULTS.md`.
+
+| RQ | Phase-2 answer (≤ 16 RPS, Nova Micro, us-east-1) |
+|---|---|
+| RQ1 | max_tokens did not change provider errors (0 in every arm; pre-registered equivalence). TTFT was 37 ms **lower** at max_tokens 10,000 (pre-registered, significant) |
+| RQ2 / RQ2b | No load dependence up to 16 RPS. No workload-shape effect. The E1-D grid and E1-S were not run (not part of the revised plan) |
+| RQ3 | No cross-client interference (pre-registered equivalence) |
+| RQ4 | Nothing to predict at these loads. Rare ~10 s stalls were not predictable from gateway signals; CloudWatch delay is ~6 s at 1-minute resolution |
+| RQ5 | Not justified by the data. No learned controller was trained |

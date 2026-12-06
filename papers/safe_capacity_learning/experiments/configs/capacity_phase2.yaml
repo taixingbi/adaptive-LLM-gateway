@@ -8,7 +8,7 @@
 # approved: false stops the campaign at the next window boundary.
 campaign: capacity-phase-2
 approval:
-  approved: true
+  approved: false   # COMPLETED 2026-12-06 02:37 UTC: stages C-F done, EC2 torn down; re-approval needed for any further run
   approved_by: project owner (chat approval of the revised research execution plan)
   approved_utc: "2026-12-05T23:47:46Z"
   scope: [C, D, E, F]          # smoke runs under C. The phase-1 burst campaign is NOT in scope and is never resumed.

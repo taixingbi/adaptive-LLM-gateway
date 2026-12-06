@@ -141,8 +141,8 @@ def xclient(out: Path = OUT) -> Path | None:
     ax.set_xticks(range(4), [labels[c] for c in conds])
     ax.set_xlabel("background client B (rate, max_tokens)")
     ax.set_ylabel("foreground A: window median TTFT (ms)")
-    ax.set_ylim(150, None)
-    _title(ax, "F: foreground client A (4 RPS, max_tokens 128) under each background condition", False)
+    ax.set_ylim(150, 320)
+    _title(ax, "F: foreground A (4 RPS, max_tokens 128) is unchanged by background B", False)
     return _save(fig, plt, out, "phase2_xclient_foreground_ttft.png")
 
 
