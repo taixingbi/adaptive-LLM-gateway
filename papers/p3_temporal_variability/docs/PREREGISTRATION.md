@@ -105,4 +105,4 @@ If any check fails, `padding_sentences` or `points` (or, for a client-gate failu
 
 | Time (America/New_York) | Change | Data seen |
 |---|---|---|
-| — | — | — |
+| 2026-12-06 08:45 | Owner approval (B1–B4). Added before any data: (a) per-window calendar fields (weekday and weekend flag, local and UTC); (b) a `calendar` section in the analysis tabulating windows by weekday × day/night. The campaign starts Sunday and ends Monday, so time-of-day and day-of-week are fully confounded; any day/night difference is reported as "day/night or Sunday/Monday", never as a time-of-day effect. (c) `raw_vs_adjusted`: raw log fixed-phase median and baseline-adjusted log ratio (fixed − baseline, same window) are both reported; neither is preferred a priori. (d) 0.8 RPS is a measurement load, not a near-saturation point; no capacity claim is made. No statistical significance or recurring daily periodicity is claimed from one day; variability is not attributed to AWS scheduling or other customers. | none (no P3 request sent) |

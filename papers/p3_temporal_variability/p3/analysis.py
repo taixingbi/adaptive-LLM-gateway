@@ -124,6 +124,16 @@ def phase_summary(events: list[dict], *, duration_s: float, rate: float, slo: di
     }
 
 
+def calendar_fields(ts: float) -> dict:
+    """Weekday/weekend in both America/New_York and UTC (P3.0 spans Sunday->Monday: time-of-day and
+    day-of-week are confounded and cannot be separated from one day)."""
+    u = datetime.fromtimestamp(ts, timezone.utc)
+    l = u.astimezone(NY)
+    return {"weekday_local": l.strftime("%A"), "weekday_utc": u.strftime("%A"),
+            "is_weekend_local": l.weekday() >= 5, "is_weekend_utc": u.weekday() >= 5,
+            "utc_offset_local_h": l.utcoffset().total_seconds() / 3600}
+
+
 def window_summary(events: list[dict], samples: list[dict], meta: dict, cfg: dict) -> dict:
     w = cfg["window"]
     out = {"window": meta.get("window"), "start_ts": meta.get("start_ts")}
@@ -132,6 +142,7 @@ def window_summary(events: list[dict], samples: list[dict], meta: dict, cfg: dic
         out["start_utc"] = st.isoformat()
         out["start_local"] = st.astimezone(NY).isoformat()
         out["local_hour"] = st.astimezone(NY).hour + st.astimezone(NY).minute / 60
+        out.update(calendar_fields(meta["start_ts"]))
     for ph in PHASES:
         out[ph] = phase_summary([e for e in events if e.get("phase") == ph], duration_s=w[ph]["duration_s"],
                                 rate=w[ph]["rate_rps"], slo=cfg["slo"])
@@ -410,7 +421,21 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict) -> dict:
     out["confounders"] = {k: circular_shift_p(v, med["fixed"], lambda x, y: spearman(x, y) or 0.0) for k, v in conf.items()}
     errs = [summ[i]["fixed"]["n_429"] + summ[i]["fixed"]["n_503"] + summ[i]["baseline"]["n_429"] + summ[i]["baseline"]["n_503"] for i in done]
     out["error_clustering"] = {"per_window": errs, "dispersion_index": (float(np.var(errs, ddof=1) / np.mean(errs)) if np.mean(errs) > 0 else None)}
-    out["series"] = {"window": done, "local_hour": hours, "day": dn, "median_ttft": med,
+    # raw vs baseline-adjusted (log fixed median - log baseline median of the same window)
+    adj = [float(np.log(f) - np.log(b)) if f > 0 and b > 0 else float("nan") for f, b in zip(med["fixed"], med["baseline"])]
+    def _desc(v):
+        v = np.asarray(v, float)
+        v = v[np.isfinite(v)]
+        return {"min": float(v.min()), "max": float(v.max()), "sd": float(v.std(ddof=1)), "acf": acf(list(v)),
+                "day_minus_night": circular_shift_p(dn[:len(v)], list(v), lambda x, y: (np.mean([a for a, l in zip(x, y) if l]) - np.mean([a for a, l in zip(x, y) if not l])) if 0 < sum(y) < len(y) else 0.0)}
+    out["raw_vs_adjusted"] = {"raw_log_fixed_median": _desc(np.log(med["fixed"])), "adjusted_log_ratio": _desc(adj),
+                              "note": "adjusted = log(fixed median) - log(baseline median); both reported, neither preferred a priori"}
+    wk = [summ[i].get("weekday_local") for i in done]
+    out["calendar"] = {"weekday_local_counts": {d: wk.count(d) for d in sorted(set(wk), key=str)},
+                       "day_night_by_weekday": {f"{d}|{'day' if x else 'night'}": sum(1 for a, b in zip(wk, dn) if a == d and b == x)
+                                                for d in sorted(set(wk), key=str) for x in (0, 1)},
+                       "note": "time-of-day and day-of-week (Sunday->Monday) are confounded in a single 24 h run; no causal or periodic claim"}
+    out["series"] = {"window": done, "weekday_local": wk, "adjusted_log_ratio": adj, "local_hour": hours, "day": dn, "median_ttft": med,
                      "start_utc": [summ[i]["start_utc"] for i in done]}
     return out
 

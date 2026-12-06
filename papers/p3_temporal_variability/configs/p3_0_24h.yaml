@@ -1,13 +1,13 @@
 # P3.0: 24-hour temporal-variability pilot. Protocol: docs/EXPERIMENT_PROTOCOL.md; pre-registration: docs/PREREGISTRATION.md.
 #
-# NOT APPROVED. p3.runner refuses every billable call (calibration included) until the owner sets
-# approval.approved: true, approved_by and approved_utc. Editing this file is the approval step.
+# APPROVED by the owner 2026-12-06 13:45 UTC (B1-B4; caps $10 / 30M tokens per day / 50,000 requests / 24 h).
+# Set approved: false at any time to stop the runner before the next window.
 study: p3_temporal_variability
 campaign: p3_0_24h
 approval:
-  approved: false
-  approved_by: null
-  approved_utc: null
+  approved: true
+  approved_by: owner (P3.0 pilot execution approval, 2026-12-06)
+  approved_utc: "2026-12-06T13:45:00Z"
   scope: [calibrate, campaign]
 
 account: "751605536513"

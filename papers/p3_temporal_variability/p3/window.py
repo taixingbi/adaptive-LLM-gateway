@@ -137,7 +137,9 @@ def run_window(spec: dict, prefix: Path) -> dict:  # pragma: no cover - AWS
     rows = window_schedule(cfg)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     meta = {"window": spec["window"], "start_ts": S, "start_utc": datetime.fromtimestamp(S, timezone.utc).isoformat(),
-            "start_local": datetime.fromtimestamp(S, NY).isoformat(), "pid": os.getpid(), "warmup": []}
+            "start_local": datetime.fromtimestamp(S, NY).isoformat(),
+            "weekday_local": datetime.fromtimestamp(S, NY).strftime("%A"), "weekday_utc": datetime.fromtimestamp(S, timezone.utc).strftime("%A"),
+            "is_weekend_local": datetime.fromtimestamp(S, NY).weekday() >= 5, "pid": os.getpid(), "warmup": []}
 
     # warm-up (identical every window): open TLS connections without billing tokens
     while time.time() < S - w["warmup_lead_s"]:
