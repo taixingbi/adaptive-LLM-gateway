@@ -105,4 +105,4 @@ SLO goodput is SLO-met requests per second of window. The full latency distribut
 
 | UTC | Change | Data seen at the time |
 |---|---|---|
-| — | — | — |
+| 2026-12-06 00:15 | Analysis only: added `in_flight_mean_dispatch`, the exact time-average of requests in flight from request timestamps. The sampled `in_flight_mean` also counts the idle lead time before t0. Summaries are rebuilt from the raw files. No endpoint, test, margin or validity rule changed | Calibration (C) only. No D/E/F data |

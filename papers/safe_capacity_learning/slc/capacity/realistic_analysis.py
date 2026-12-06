@@ -65,7 +65,8 @@ def window_summary(events: list[dict], samples: list[dict], meta: dict, *, slo: 
         "achieved_rps": n / dur,
         "dispatch_span_s": span,
         "lateness_ms": {"p50": _q(late, 0.5), "p99": _q(late, 0.99), "max": max(late) if late else None},
-        "in_flight_mean": float(np.mean(inflight)) if inflight else 0.0,
+        "in_flight_mean": float(np.mean(inflight)) if inflight else 0.0,   # sampled; includes pre-t0 idle lead time
+        "in_flight_mean_dispatch": _in_flight_exact(events),
         "in_flight_max": max(inflight) if inflight else 0,
         "little_L": (n / dur) * (float(np.mean(e2e)) / 1000) if e2e else None,
         "n_ok": c["ok"], "n_503": c["capacity_503"] + c["other_503"], "n_capacity_503": c["capacity_503"],
@@ -96,6 +97,17 @@ def window_summary(events: list[dict], samples: list[dict], meta: dict, *, slo: 
     }
 
 
+def _in_flight_exact(events: list[dict]) -> float | None:
+    """Time-average number of requests in flight between the first and the last dispatch (from request timestamps)."""
+    xs = [(e["start_ts"], e["end_ts"]) for e in events if e.get("end_ts")]
+    if len(xs) < 2:
+        return None
+    lo, hi = min(a for a, _ in xs), max(a for a, _ in xs)
+    if hi <= lo:
+        return None
+    return sum(max(0.0, min(b, hi) - max(a, lo)) for a, b in xs) / (hi - lo)
+
+
 def _outstanding(events: list[dict], field: str) -> float | None:
     """Time-average of the sum of `field` over requests in flight during the dispatch span."""
     xs = [(e["start_ts"], e["end_ts"], e.get(field)) for e in events if e.get(field) is not None and e.get("end_ts")]
@@ -108,9 +120,25 @@ def _outstanding(events: list[dict], field: str) -> float | None:
 # ---------------------------------------------------------------------------
 # Loading
 # ---------------------------------------------------------------------------
-def load_windows(stage: str, root: Path = CAMPAIGN_DIR) -> list[dict]:
+def load_windows(stage: str, root: Path = CAMPAIGN_DIR, *, recompute: bool = True) -> list[dict]:
+    """windows.jsonl rows; with recompute, summaries are rebuilt from the raw files by the current window_summary."""
     p = root / stage / "windows.jsonl"
-    return [json.loads(x) for x in p.open()] if p.exists() else []
+    rows = [json.loads(x) for x in p.open()] if p.exists() else []
+    if recompute:
+        slo = _slo()
+        for w in rows:
+            pre = root / stage / f"{w['window_id']}.{w['role']}"
+            if Path(f"{pre}.meta.json").exists():
+                ev = [json.loads(x) for x in open(f"{pre}.requests.jsonl")]
+                sm = [json.loads(x) for x in open(f"{pre}.samples.jsonl")]
+                w["summary"] = window_summary(ev, sm, json.loads(Path(f"{pre}.meta.json").read_text()), slo=slo)
+    return rows
+
+
+def _slo() -> dict:
+    from slc.capacity import designs
+
+    return designs.load("capacity_phase2.yaml")["slo"]
 
 
 def load_events(stage: str, window_id: str, role: str, root: Path = CAMPAIGN_DIR) -> list[dict]:
@@ -264,7 +292,7 @@ def f_analyze(windows: list[dict], *, ttft_margin_frac: float = 0.05, err_margin
 # ---------------------------------------------------------------------------
 # C / D descriptive
 # ---------------------------------------------------------------------------
-KEYS = ("offered_rps", "achieved_rps", "in_flight_mean", "in_flight_max", "little_L", "lateness_ms", "ttft_ms", "e2e_ms",
+KEYS = ("offered_rps", "achieved_rps", "in_flight_mean", "in_flight_mean_dispatch", "in_flight_max", "little_L", "lateness_ms", "ttft_ms", "e2e_ms",
         "n_dispatched", "n_503", "n_429", "n_transport", "success_share", "slo_share", "slo_goodput_rps", "actual_tpm",
         "nominal_reservation_outstanding_mean", "consumption_outstanding_mean", "cpu_util", "rss_mb_max", "fds_max",
         "tcp443_max", "new_connections", "dropped_connections", "input_tokens", "output_tokens", "kinds",
