@@ -35,7 +35,9 @@ def test_config_unchanged_environment_and_matrix():
 
 
 def test_gate_scopes_are_separate():
-    assert R.approval_problems(CFG, "sweep")                                      # committed config is not approved
+    closed = copy.deepcopy(CFG)
+    closed["approval"].update(approved=False, approved_by=None, approved_utc=None, scope=[])
+    assert R.approval_problems(closed, "sweep")                                   # an unapproved config is refused
     ok = copy.deepcopy(CFG)
     ok["approval"].update(approved=True, approved_by="x", approved_utc="2026-12-07T00:00:00Z", scope=["workload_calibration"])
     R.require(ok, "workload_calibration")

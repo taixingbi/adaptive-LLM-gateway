@@ -1,15 +1,18 @@
 # P3.1: workload-aware temporal capacity variability.
 # Protocol: docs/EXPERIMENT_PROTOCOL.md; calibration: docs/CAPACITY_CALIBRATION_PLAN.md; pre-registration: docs/PREREGISTRATION.md.
 #
-# NOT APPROVED. p31.runner refuses every billable call until approval.approved is true, approved_by and
+# APPROVED (see approval block). p31.runner refuses every billable call until approval.approved is true, approved_by and
 # approved_utc are set, and the command is listed in approval.scope. Each stage needs its own scope entry:
 #   workload_calibration (A0) | sweep (A) | campaign (C)
 study: p3_1_workload_capacity
 approval:
-  approved: false
-  approved_by: null
-  approved_utc: null
-  scope: []
+  approved: true
+  approved_by: owner (P3.1 Autonomous Experiment Execution Approval)
+  approved_utc: "2026-12-07T16:58:12Z"
+  scope: [workload_calibration, sweep, campaign]
+  approved_iam: true                    # re-create slc-capacity-ec2-client + p31-ec2 resources
+  approved_budget_usd: 45
+  approved_fallback: two_day            # fixed_load NOT approved; one_day preferred if feasible
 
 # --- unchanged from P3.0 ------------------------------------------------------------------------
 account: "751605536513"
