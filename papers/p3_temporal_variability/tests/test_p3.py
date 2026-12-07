@@ -19,8 +19,8 @@ CFG = load_config()
 
 
 # --- configuration / gate -------------------------------------------------------------------------
-def test_config_not_approved_and_frozen_values():
-    assert CFG["approval"]["approved"] is False
+def test_config_frozen_values():
+    assert CFG["approval"]["approved"] in (True, False)
     assert CFG["model_id"] == "us.amazon.nova-micro-v1:0" and CFG["source_region"] == "us-east-1"
     assert CFG["workload"]["max_tokens"] == 1000 and CFG["workload"]["temperature"] == 0.0
     assert CFG["workload"]["sdk_retries"] == 0 and CFG["workload"]["streaming"] is True
@@ -28,8 +28,10 @@ def test_config_not_approved_and_frozen_values():
 
 
 def test_gate_refuses_until_approved():
+    no = copy.deepcopy(CFG)
+    no["approval"].update(approved=False, approved_by=None, approved_utc=None)
     with pytest.raises(R.Blocked):
-        R.require(CFG, "campaign")
+        R.require(no, "campaign")
     ok = copy.deepcopy(CFG)
     ok["approval"].update(approved=True, approved_by="x", approved_utc="2026-12-06T00:00:00Z")
     R.require(ok, "campaign")
@@ -261,3 +263,9 @@ def test_figures_render_synthetic(tmp_path):
     rows, ev = synth.campaign(CFG, seed=1)
     ps = all_figures(rows, ev, CFG, tmp_path, syn=True)
     assert len(ps) == 8 and all(p.exists() and p.stat().st_size > 10_000 for p in ps)
+
+
+def test_spearman_ties_and_constant():
+    assert A.spearman([1, 1, 1, 1], [1, 2, 3, 4]) is None
+    assert A.spearman([1, 2, 2, 3], [1, 2, 2, 3]) == pytest.approx(1.0)
+    assert A.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)

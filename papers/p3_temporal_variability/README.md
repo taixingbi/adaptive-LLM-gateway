@@ -2,7 +2,7 @@
 
 An independent measurement study. Does an identical LLM workload (Amazon Bedrock, Nova Micro) perform differently at different times, enough to produce false benchmark regressions? And does a contemporaneous low-load baseline probe correct for it?
 
-**Status:** P3.0 (24-hour pilot) is prepared and pre-registered. It has **not run**, and is waiting for owner approval and blockers B1–B3 (`docs/P3_0_REPORT.md`).
+**Status:** P3.0 (24-hour pilot) **completed** 2026-12-06 09:30 → 2026-12-07 09:12 ET: 48/48 windows, 14,576 requests, 0 errors, about $2.40. Results, deviations and the paper recommendation are in `docs/P3_0_REPORT.md`. P3.1–P3.4 are prepared and not approved.
 
 ## Layout
 

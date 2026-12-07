@@ -268,10 +268,21 @@ def circular_shift_p(labels_or_y, x, stat) -> dict:
 def spearman(a, b) -> float | None:
     a, b = np.asarray(a, float), np.asarray(b, float)
     m = ~(np.isnan(a) | np.isnan(b))
-    if m.sum() < 3:
-        return None
-    ra, rb = np.argsort(np.argsort(a[m])), np.argsort(np.argsort(b[m]))
-    return float(np.corrcoef(ra, rb)[0, 1])
+    if m.sum() < 3 or np.ptp(a[m]) == 0 or np.ptp(b[m]) == 0:
+        return None                                   # undefined for a constant series
+    return float(np.corrcoef(_rank(a[m]), _rank(b[m]))[0, 1])
+
+
+def _rank(x: np.ndarray) -> np.ndarray:
+    """Ranks with ties averaged (as in Spearman's definition)."""
+    o = np.argsort(x, kind="mergesort")
+    r = np.empty(len(x))
+    r[o] = np.arange(len(x), dtype=float)
+    for v in np.unique(x):
+        idx = x == v
+        if idx.sum() > 1:
+            r[idx] = r[idx].mean()
+    return r
 
 
 def day_night(local_hours: list[float], day=(9.0, 21.0)) -> list[int]:
@@ -418,7 +429,8 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict) -> dict:
             "cache_tokens": [summ[i]["fixed"]["cache_read_tokens"] + summ[i]["fixed"]["cache_write_tokens"] for i in done],
             "client_cpu_mean": [summ[i]["client"]["cpu_cores_mean"] or 0.0 for i in done],
             "dispatch_lag_p99": [summ[i]["fixed"]["dispatch_lag_ms"]["p99"] or 0.0 for i in done]}
-    out["confounders"] = {k: circular_shift_p(v, med["fixed"], lambda x, y: spearman(x, y) or 0.0) for k, v in conf.items()}
+    out["confounders"] = {k: (circular_shift_p(v, med["fixed"], lambda x, y: spearman(x, y) or 0.0) if spearman(v, med["fixed"]) is not None
+                              else {"stat": None, "note": "constant across windows: not applicable"}) for k, v in conf.items()}
     errs = [summ[i]["fixed"]["n_429"] + summ[i]["fixed"]["n_503"] + summ[i]["baseline"]["n_429"] + summ[i]["baseline"]["n_503"] for i in done]
     out["error_clustering"] = {"per_window": errs, "dispersion_index": (float(np.var(errs, ddof=1) / np.mean(errs)) if np.mean(errs) > 0 else None)}
     # raw vs baseline-adjusted (log fixed median - log baseline median of the same window)
@@ -440,6 +452,31 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict) -> dict:
     return out
 
 
+def account_traffic(run: Path, rows: list[dict], events: dict[int, list[dict]]) -> dict:
+    """POST HOC (protocol deviation, not pre-registered): other Bedrock traffic in the account during each
+    window [S, S+12 min), from the CloudWatch fetch (account total minus this model's inference profile)."""
+    oth, tok, med, win = [], [], [], []
+    for r in rows:
+        i, S = r["window"], r["start_ts"]
+        p = run / "cloudwatch" / f"w{i:02d}.json"
+        if r["status"] != "completed" or i not in events or not p.exists():
+            continue
+        cw = json.loads(p.read_text())
+        def g(lab):
+            return sum(x["value"] for x in cw if x["label"] == lab and S <= datetime.fromisoformat(x["ts"]).timestamp() < S + 720)
+        oth.append(g("account_Invocations") - g("profile_Invocations"))
+        tok.append(g("account_InputTokenCount") + g("account_OutputTokenCount") - g("profile_InputTokenCount") - g("profile_OutputTokenCount"))
+        med.append(float(np.median([e["ttft_ms"] for e in events[i] if e.get("phase") == "fixed" and e.get("success")])))
+        win.append(i)
+    with_o = [m for m, o in zip(med, oth) if o > 0]
+    without = [m for m, o in zip(med, oth) if o == 0]
+    return {"post_hoc": True, "windows": win, "other_invocations": oth, "other_tokens": tok,
+            "n_windows_with_other": len(with_o), "other_tokens_total": float(sum(tok)),
+            "fixed_median_ttft_with_other": float(np.median(with_o)) if with_o else None,
+            "fixed_median_ttft_without_other": float(np.median(without)) if without else None,
+            "spearman_other_vs_fixed_median": circular_shift_p(oth, med, lambda x, y: spearman(x, y) or 0.0) if spearman(oth, med) is not None else None}
+
+
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI
     from p3.workload import load_config
 
@@ -447,6 +484,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI
     run = Path(argv[0]) if argv else paths.RUNS_DIR / cfg["campaign"]
     rows, ev = load_run(run)
     res = analyze(rows, ev, cfg)
+    res["account_other_traffic_post_hoc"] = account_traffic(run, rows, ev)
     paths.SUMMARIES_DIR.mkdir(parents=True, exist_ok=True)
     out = paths.SUMMARIES_DIR / "p3_0_analysis.json"
     out.write_text(json.dumps(res, indent=1, default=str))

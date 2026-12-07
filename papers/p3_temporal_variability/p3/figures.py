@@ -86,7 +86,7 @@ def fig1_ttft(rows, out, syn=False):
         ax.plot(t, p50, color=col, lw=2, marker="o", ms=3, label=f"{lab}: median (95% CI band)")
         ax.plot(t, _series(rows, ph, "ttft_ms", "p95"), color=col, lw=1, ls="--", label=f"{lab}: p95")
     ax.set_ylabel("time to first token (ms)")
-    ax.set_ylim(0, None)
+    ax.set_ylim(0, ax.get_ylim()[1] * 1.22)            # headroom so the legend does not cover the p95 lines
     _fmt(ax, md)
     ax.legend(fontsize=7, ncol=2, loc="upper left")
     _title(ax, "Fig. 1  TTFT per 30-min window over 24 h", syn)
@@ -103,7 +103,7 @@ def fig2_tpot_e2e(rows, out, syn=False):
             ax.plot(t, _series(rows, ph, key, "p50"), color=col, lw=2, marker="o", ms=3, label=f"{ph} median")
             ax.plot(t, _series(rows, ph, key, "p95"), color=col, lw=1, ls="--", label=f"{ph} p95")
         ax.set_ylabel(lab)
-        ax.set_ylim(0, None)
+        ax.set_ylim(0, ax.get_ylim()[1] * 1.2)
     a1.legend(fontsize=7, ncol=4, loc="upper left")
     _fmt(a2, md)
     _title(a1, "Fig. 2  TPOT and end-to-end latency per window", syn)
@@ -206,6 +206,8 @@ def fig8_client(rows, out, syn=False):
     plt, md = _plt(out)
     t = _times(rows)
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(7.2, 4.4), sharex=True)
+    for ax in (a1, a2):
+        _shade_night(ax, t)
     a1.plot(t, [100 * (r["summary"]["client"]["cpu_cores_mean"] or 0) for r in rows], color=CAT[0], lw=2, marker="o", ms=3)
     a1.set_ylabel("client CPU (% of 1 core)")
     a1.set_ylim(0, None)
