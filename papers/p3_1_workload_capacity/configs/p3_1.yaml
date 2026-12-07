@@ -1,0 +1,136 @@
+# P3.1: workload-aware temporal capacity variability.
+# Protocol: docs/EXPERIMENT_PROTOCOL.md; calibration: docs/CAPACITY_CALIBRATION_PLAN.md; pre-registration: docs/PREREGISTRATION.md.
+#
+# NOT APPROVED. p31.runner refuses every billable call until approval.approved is true, approved_by and
+# approved_utc are set, and the command is listed in approval.scope. Each stage needs its own scope entry:
+#   workload_calibration (A0) | sweep (A) | campaign (C)
+study: p3_1_workload_capacity
+approval:
+  approved: false
+  approved_by: null
+  approved_utc: null
+  scope: []
+
+# --- unchanged from P3.0 ------------------------------------------------------------------------
+account: "751605536513"
+source_region: us-east-1
+model_id: us.amazon.nova-micro-v1:0
+service_tier: on-demand
+identity: null                          # EC2 instance role, no keys on the host
+expected_role: slc-capacity-ec2-client  # same reviewed least-privilege policy; must be re-created (blocker)
+applied_quotas:                         # verified 2026-12-07 via Service Quotas (us-east-1)
+  tpm: 8000000                          # L-DC7FF66C cross-region TPM, Nova Micro (adjustable; NOT to be raised)
+  rpm: 4000                             # L-3F110E0F cross-region RPM, Nova Micro (not adjustable)
+  model_tokens_per_day: 5760000000      # L-D2912E70 (not adjustable)
+  cross_model_tokens_per_day: 150000000 # L-E3F10727 (not adjustable): the binding daily limit
+pricing_usd_per_million: {input: 0.035, output: 0.14}   # AWS Price List, USE1-NovaMicro (verified 2026-12-06)
+cloudwatch_usd_per_metric: 0.00001
+ec2:
+  instance_type: c7g.xlarge             # 4 vCPU Graviton3: one dispatch process per core (see client)
+  usd_per_hour: 0.145                   # AWS Price List, verified 2026-12-07
+  ipv4_usd_per_hour: 0.005
+  ebs_gb: 30
+  ebs_usd_per_gb_month: 0.08
+  shutdown_behavior: stop               # dead-man STOPS (EBS data survive)
+  dead_man_hours: 52                    # re-armed at each (re)start; covers the 48 h fallback
+
+# --- client ---------------------------------------------------------------------------------------
+client:
+  worker_processes: 4                   # schedule rows are split round-robin; each process has its own boto3 client
+  max_in_flight_per_worker: 128         # a request that would exceed it is recorded as cap_skipped, never sent
+  connect_timeout_s: 10
+  read_timeout_s: 180
+  warmup_calls_per_worker: 2            # zero-token (maxTokens 10,001 -> ValidationException, not billed)
+  warmup_lead_s: 30
+health:                                 # client validity gates, per sweep step and per session
+  dispatch_lag_p99_ms: 50
+  worker_cpu_p95_cores: 0.80            # per dispatch process (GIL: one core each)
+  client_provider_gap_p50_ms: 25        # client e2e - Bedrock latencyMs (P3.0: 3.7 ms)
+  cap_skipped_max: 0
+
+common:
+  prompts: 16                           # topics, fixed order (prompt k = request seq mod 16)
+  temperature: 0.0
+  top_p: 1.0
+  streaming: true
+  sdk_retries: 0
+  prompt_cache: none
+
+# --- workloads (P3.1 section 3). padding/points are CANDIDATES, frozen by workload calibration A0 ------
+# SLOs are fixed here, before any P3.1 data (pre-registration section 3). TPOT 10 ms everywhere;
+# TTFT allows for the 8x longer prefill of 4,000-token inputs; e2e = TTFT + (target output x TPOT) + margin.
+workloads:
+  W1: {label: "short input, short output", input_target: 500,  output_target: 128,  max_tokens: 256,
+       padding_sentences: 12,  points: 8,  slo: {ttft_ms: 1000, tpot_ms: 10, e2e_ms: 3000}}
+  W2: {label: "long input, short output",  input_target: 4000, output_target: 128,  max_tokens: 256,
+       padding_sentences: 101, points: 8,  slo: {ttft_ms: 1500, tpot_ms: 10, e2e_ms: 3500}}
+  W3: {label: "short input, long output",  input_target: 500,  output_target: 1000, max_tokens: 1500,
+       padding_sentences: 12,  points: 60, slo: {ttft_ms: 1000, tpot_ms: 10, e2e_ms: 12000}}
+  W4: {label: "long input, long output",   input_target: 4000, output_target: 1000, max_tokens: 1500,
+       padding_sentences: 101, points: 60, slo: {ttft_ms: 1500, tpot_ms: 10, e2e_ms: 12500}}
+
+workload_calibration:                   # A0: low-rate check of actual token counts, per workload
+  rate_rps: 0.5
+  requests: 48                          # each prompt 3 times
+  input_tolerance: 0.05                 # mean input tokens within +-5% of input_target
+  output_tolerance: 0.15                # median output tokens within +-15% of output_target
+  output_p99_max_share_of_max_tokens: 0.85
+  max_adjustments: 1                    # one recorded re-calibration per workload; a second failure blocks
+
+# --- P3.1-A capacity sweep -------------------------------------------------------------------------
+sweep:
+  ladder_start: [0.5, 1.0, 2.0, 4.0]    # RPS; then x growth until the quota-safe ceiling
+  growth: 1.4
+  quota_safety_fraction: 0.80           # planned use <= 80% of RPM and of TPM
+  reservation_model: window             # TPM ceiling assumes every request reserves input + max_tokens for its whole minute
+  ramp_s: 10                            # linear ramp 0 -> rate (no simultaneous bursts); excluded from analysis
+  steady_s: 45                          # ladder steps
+  steady_s_confirm: 60                  # midpoint and confirmation steps (a full TPM minute)
+  step_period_s: 180                    # step start to next step start (ramp + steady + drain <= 120 s + idle)
+  drain_max_s: 120
+  confirm_repeats: 2                    # the candidate boundary rate must pass 2 more times
+  max_steps_per_workload: 20
+  slo_attainment_min: 0.95              # a step passes if >= 95% of sent requests meet the workload SLO,
+  error_share_max: 0.01                 #   <= 1% of sent requests fail (any error),
+  achieved_ratio_min: 0.97              #   >= 97% of the offered requests are sent, and the client is healthy
+  stop_escalation_on_any_429: true      # a 429 is never pursued upward
+
+# --- P3.1-B/C campaign ---------------------------------------------------------------------------
+campaign:
+  mode: one_day                         # one_day: 6 contiguous 4 h blocks (24 h), as specified
+                                        # two_day: 6 x 4 h blocks starting every 8 h (48 h; same 3 times of day on 2 days)
+  fallback_if_infeasible: two_day       # OWNER DECISION before any data: two_day | fixed_load | stop
+  load_levels: {light: 0.20, medium: 0.60, heavy: 0.90}   # fractions of C_ref(W)
+  blocks: 6
+  block_s: 14400                        # 4 h
+  slot_s: 1200                          # 12 slots per block, one per condition
+  probe: {rate_rps: 0.5, duration_s: 120}                  # workload-matched low-load reference, 60 requests
+  ramp_s: 10
+  measure_s_max: 300
+  measure_s_min: 30                     # below this the design is infeasible within the daily quota: stop and ask
+  measure_s_step: 5
+  drain_max_s: 120
+  offsets:                              # seconds from slot start; fixed whatever measure_s is
+    probe_first: {probe: 30, measure: 210}
+    probe_last:  {measure: 30, probe: 520}
+  token_budget_worst: 115000000         # whole campaign, worst case (every output = max_tokens)
+  cloudwatch_fetch_after_s: 900
+  late_start_tolerance_s: 5
+  seed: 20261207
+calibration_days:                       # each workload's whole worst case must fit the rolling-24 h headroom
+  - [W1, W2]                            # day 1 (worst 75M tokens)
+  - [W3, W4]                            # day 2, >= 24 h later (worst 108M tokens)
+
+# --- caps and safety (proposed; the owner approves or changes them) ------------------------------
+caps:
+  cost_usd_total: 45.0                  # Bedrock + CloudWatch + EC2, calibration and campaign together (worst ~$38)
+  tokens_per_utc_day: 120000000         # this study's own use per UTC day
+  requests_total: 400000
+  duration_h: 50                        # campaign, from first slot (one_day 24 h; two_day fallback 44 h + margin)
+safety:
+  cross_model_headroom_tokens: 20000000 # account rolling-24 h usage + next unit's worst case <= 150M - 20M
+  abort_phase_if_429_503_share_over: 0.20
+  stop_campaign_after_aborted_sessions: 3
+  stop_on: [daily_quota_exhausted, AccessDeniedException, UnrecognizedClientException, ExpiredTokenException]
+  other_traffic_lookback_s: 900         # account minus this model's profile, CloudWatch, before each session
+  heartbeat_s: 15

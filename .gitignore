@@ -37,3 +37,9 @@ papers/p3_temporal_variability/experiments/runs/*
 !papers/p3_temporal_variability/experiments/runs/.gitkeep
 papers/p3_temporal_variability/experiments/plots/synthetic/
 papers/p3_temporal_variability/experiments/plots/.mplconfig/
+# papers/p3_1_workload_capacity: raw runs, monitor logs and synthetic outputs are not results.
+papers/p3_1_workload_capacity/experiments/runs/*
+!papers/p3_1_workload_capacity/experiments/runs/.gitkeep
+papers/p3_1_workload_capacity/experiments/monitor/
+papers/p3_1_workload_capacity/experiments/plots/synthetic/
+papers/p3_1_workload_capacity/experiments/plots/.mplconfig/
