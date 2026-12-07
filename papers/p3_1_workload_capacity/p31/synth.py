@@ -53,14 +53,16 @@ def campaign(cfg: dict, *, c_ref: dict | None = None, drift: float = 0.06, amp: 
             nm = min(nm, max_requests)
         ev = []
         p = cfg["workloads"][w]
+        off = cfg["campaign"]["offsets"]["probe_first" if s["probe_first"] else "probe_last"]
         for ph, mu, cnt, r in (("measure", sess_mu, nm, rate), ("probe", probe_mu, 60, 0.5)):
             for k in range(cnt):
-                t0 = S + k / max(r, 1e-9)
+                t_rel = off[ph] + k * (des["measure_s"] + cfg["campaign"]["ramp_s"]) / max(cnt, 1) if ph == "measure" else off[ph] + k / r
+                t0 = S + t_rel
                 thr = ph == "measure" and lv == "heavy" and rng.random() < p429 * math.exp(20 * f)
                 ttft = float(np.exp(mu + rng.normal(0, 0.25)))
                 out = int(p["output_target"] * rng.uniform(0.95, 1.05))
                 tpot = float(2.5 * math.exp(0.5 * f + rng.normal(0, 0.1)))
-                e = {"phase": ph, "seq": k, "workload": w, "synthetic": True, "start_ts": t0, "scheduled_ts": t0,
+                e = {"phase": ph, "seq": k, "workload": w, "synthetic": True, "start_ts": t0, "scheduled_ts": t0, "t": t_rel,
                      "dispatch_lag_ms": 0.1, "in_flight_at_start": 1, "cap_skipped": False, "input_tokens": p["input_target"]}
                 if thr:
                     e.update({"success": False, "http_status": 429, "throttle_cause": "tpm", "error_code": "ThrottlingException"})

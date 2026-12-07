@@ -173,8 +173,30 @@ def fixed_load_scale(cfg: dict, ceiling: dict[str, float], measure_s: float = 60
     return round(lo, 3)
 
 
-def freeze_design(cfg: dict, c_ref: dict[str, float], cal: dict | None = None) -> dict:
-    """Pre-registered freeze rule (PREREGISTRATION section 6). Returns the frozen design or an infeasibility."""
+def adequacy(cfg: dict, rates_rps: dict[str, float], measure_s: float, e2e_p95_ms: dict[str, float] | None) -> dict:
+    """Amendment A1 (pre-data): every session must reach steady concurrency and hold enough observations.
+
+    In-flight requests settle about one E2E after the ramp; the steady part of the window is M - E2E_p95(W).
+    Gate: steady part >= adequacy.steady_min_s and measured requests >= adequacy.min_requests for every condition."""
+    a = cfg["campaign"].get("adequacy", {"steady_min_s": 30, "min_requests": 30})
+    ramp = cfg["campaign"]["ramp_s"]
+    rows, probs = {}, []
+    for cond, r in rates_rps.items():
+        w = cond.split("-")[0]
+        e2e = (e2e_p95_ms or {}).get(w)
+        steady = measure_s - (e2e / 1000 if e2e else 0.0)
+        n = len(ramp_offsets(r, ramp)) + round(r * measure_s)
+        rows[cond] = {"e2e_p95_ms": e2e, "steady_s": round(steady, 1), "requests": n}
+        if steady < a["steady_min_s"]:
+            probs.append(f"{cond}: steady part {steady:.1f} s < {a['steady_min_s']} s")
+        if n < a["min_requests"]:
+            probs.append(f"{cond}: {n} measured requests < {a['min_requests']}")
+    return {"ok": not probs, "problems": probs, "per_condition": rows, "rule": a}
+
+
+def freeze_design(cfg: dict, c_ref: dict[str, float], cal: dict | None = None,
+                  e2e_p95_ms: dict[str, float] | None = None) -> dict:
+    """Pre-registered freeze rule (PREREGISTRATION section 6, amendment A1). Returns the frozen design or an infeasibility."""
     c = cfg["campaign"]
     kw = {}
     if cal:
@@ -194,7 +216,11 @@ def freeze_design(cfg: dict, c_ref: dict[str, float], cal: dict | None = None) -
             branch, label = "C3 fixed load (fallback)", f"fixed load: fraction of {s:.3f} x C_ref(W), not of capacity"
         if not sol["feasible"]:
             return {"feasible": False, "why": sol["why"], "branch": "stop: ask the owner"}
-    d = {"feasible": True, "branch": branch, "mode": sol["mode"], "level_label": label, "c_ref_rps": c_ref,
+    adq = adequacy(cfg, rates(cfg, ref), sol["measure_s"], e2e_p95_ms)
+    if not adq["ok"]:
+        return {"feasible": False, "why": adq["problems"], "adequacy": adq, "measure_s": sol["measure_s"],
+                "branch": "stop: measurement window inadequate (A1); review with the owner"}
+    d = {"feasible": True, "branch": branch, "adequacy": adq, "mode": sol["mode"], "level_label": label, "c_ref_rps": c_ref,
          "reference_rps": ref, "rates_rps": rates(cfg, ref), "measure_s": sol["measure_s"],
          "block_starts_s": block_starts(cfg, sol["mode"]), "schedule": schedule(cfg),
          "tokens": {k: v for k, v in sol["tokens"].items() if k != "per_condition"}}

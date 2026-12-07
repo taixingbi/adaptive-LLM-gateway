@@ -266,7 +266,21 @@ def _pct(x):
     return float(np.expm1(x) * 100) if x is not None and np.isfinite(x) else None
 
 
-def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict, *, n_boot: int = N_BOOT) -> dict:
+def steady_events(rows: list[dict], events: dict[int, list[dict]], cfg: dict, e2e_p95_ms: dict) -> dict[int, list[dict]]:
+    """Amendment A1 sensitivity: drop measurement requests scheduled before ramp end + E2E_p95(W) (concurrency settling)."""
+    c = cfg["campaign"]
+    out = {}
+    for r in rows:
+        if r["index"] not in events:
+            continue
+        off = c["offsets"]["probe_first" if r["probe_first"] else "probe_last"]["measure"]
+        cut = off + c["ramp_s"] + (e2e_p95_ms.get(r["workload"]) or 0.0) / 1000
+        out[r["index"]] = [e for e in events[r["index"]] if e.get("phase") != "measure" or e.get("t", 0) >= cut]
+    return out
+
+
+def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict, *, n_boot: int = N_BOOT,
+            e2e_p95_ms: dict | None = None) -> dict:
     tab = session_table(rows, events)
     out = {"sessions": {"scheduled": len(rows), "completed": len(tab),
                         "missed": sum(r["status"] == "missed" for r in rows), "aborted": sum(r["status"] == "aborted" for r in rows),
@@ -346,6 +360,15 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict, *, n_boo
     clean = [t for t in tab if t["other_invocations"] == 0]
     out["sensitivity_excluding_other_traffic"] = {"n_sessions": len(clean),
                                                   "tau_ttft_pct": {c: _pct(v) for c, v in taus(clean, yk, vk).items()}}
+    if e2e_p95_ms:                                                              # amendment A1: steady part only
+        st = session_table(rows, steady_events(rows, events, cfg, e2e_p95_ms))
+        a2 = block_boot(st, lambda b: np.array([taus(st, yk, vk, b)[f"{w}-heavy"] - taus(st, yk, vk, b)[f"{w}-light"]
+                                                for w in WORKLOADS]), n=n_boot)
+        out["sensitivity_steady_only"] = {
+            "cut_e2e_p95_ms": e2e_p95_ms, "tau_ttft_pct": {c: _pct(v) for c, v in taus(st, yk, vk).items()},
+            "RQ1_amplification_log": {w: {"est": float(a2["est"][i]),
+                                          "ci95": [float(a2["ci95"][0][i]), float(a2["ci95"][1][i])] if a2["ci95"] else None}
+                                      for i, w in enumerate(WORKLOADS)}}
     out["series"] = [{k: t[k] for k in ("index", "block", "slot", "condition", "workload", "level", "probe_first", "start_ts",
                                         "measure_ttft_ms_y", "probe_ttft_ms_y", "measure_tpot_ms_y", "measure_e2e_ms_y",
                                         "attainment", "goodput_ratio", "rate_429", "rate_503", "other_invocations")} for t in tab]
@@ -394,7 +417,10 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI
     run = Path(argv[0]) if argv else paths.RUNS_DIR / "p3_1"
     rows, ev, _ = load_run(run)
     mark_slo(ev, rows, cfg)
-    res = analyze(rows, ev, cfg)
+    fd = run / "frozen_design.json"
+    adq = json.loads(fd.read_text()).get("adequacy", {}) if fd.exists() else {}
+    e2e = {k.split("-")[0]: v["e2e_p95_ms"] for k, v in adq.get("per_condition", {}).items() if v.get("e2e_p95_ms")}
+    res = analyze(rows, ev, cfg, e2e_p95_ms=e2e or None)
     paths.SUMMARIES_DIR.mkdir(parents=True, exist_ok=True)
     out = paths.SUMMARIES_DIR / "p3_1_analysis.json"
     out.write_text(json.dumps(res, indent=1, default=lambda x: x.tolist() if hasattr(x, "tolist") else str(x)))

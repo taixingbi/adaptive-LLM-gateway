@@ -307,3 +307,26 @@ def test_figures_synthetic(tmp_path):
     A.order_effects(tab)
     ps = all_figures(steps, caps, rows, ev, a, CFG, tmp_path, True, series_res=tab)
     assert len(ps) == 10 and all(p.exists() and p.stat().st_size > 10_000 for p in ps)
+
+
+def test_adequacy_gate_a1():
+    rt = {"W1-light": 1.0, "W3-heavy": 20.0}
+    ok = D.adequacy(CFG, rt, 50, {"W1": 2000, "W3": 9000})
+    assert ok["ok"] and ok["per_condition"]["W3-heavy"]["steady_s"] == 41.0
+    bad = D.adequacy(CFG, {"W1-light": 0.4, "W3-heavy": 20.0}, 50, {"W3": 25000})
+    assert not bad["ok"] and len(bad["problems"]) == 2                          # too few requests; too short a steady part
+
+
+def test_steady_events_drop_settling_requests():
+    rows = [{"index": 0, "probe_first": True, "workload": "W3"}]
+    off = CFG["campaign"]["offsets"]["probe_first"]["measure"] + CFG["campaign"]["ramp_s"]
+    ev = {0: [{"phase": "probe", "t": 40}, {"phase": "measure", "t": off + 1}, {"phase": "measure", "t": off + 9}]}
+    kept = A.steady_events(rows, ev, CFG, {"W3": 5000})[0]
+    assert [e["t"] for e in kept] == [40, off + 9]
+
+
+def test_steady_only_sensitivity_runs_on_synthetic():
+    rows, ev, _ = synth.campaign(CFG, max_requests=200, seed=5)
+    A.mark_slo(ev, rows, CFG)
+    r = A.analyze(rows, ev, CFG, e2e_p95_ms={"W1": 1500, "W2": 2000, "W3": 8000, "W4": 9000})
+    assert all(np.isfinite(v["est"]) for v in r["sensitivity_steady_only"]["RQ1_amplification_log"].values())

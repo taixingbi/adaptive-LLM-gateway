@@ -132,6 +132,8 @@ Rates are reported per load level. Pairs share sessions, so the rates are descri
 - **Without sessions affected by other traffic:** sessions with any other-model invocations in the account during [S − 60 s, S + 900 s) are excluded, and τ and the RQ1 endpoint are recomputed.
 - **Lower-bound workloads:** if any C_ref is a lower bound, RQ1 is reported separately for boundary and lower-bound workloads.
 
+- **Steady part only (A1):** see §10.
+
 ## 9. What will not be claimed
 
 - Anything about AWS scheduling, routing, fleet state or other customers' traffic. Client-side and CloudWatch measurements can't identify them.
@@ -143,4 +145,5 @@ Rates are reported per load level. Pairs share sessions, so the rates are descri
 
 | Time (America/New_York) | Change | Data seen |
 |---|---|---|
-| — | — | — |
+| 2026-12-07 11:58 | Owner approval recorded: scope workload_calibration, sweep, campaign; fallback `two_day`; `fixed_load` not approved; $45 cap. | none |
+| 2026-12-07 12:06 | **A1, measurement adequacy (owner request §5).** At freeze, for every condition: (a) steady part M − E2E_p95(W) ≥ 30 s, where E2E_p95(W) is the largest E2E p95 of the sweep's passing steps at rates ≤ C_ref(W); (b) ≥ 30 measured requests. If either fails, the design is infeasible and the campaign stops for review: M is already the largest the budget allows, so it cannot be lengthened. Primary analyses unchanged. Added sensitivity analysis: RQ1 and τ recomputed using only measurement requests scheduled ≥ ramp + E2E_p95(W) after the measurement start (`sensitivity_steady_only`). | none (no P3.1 data exist) |

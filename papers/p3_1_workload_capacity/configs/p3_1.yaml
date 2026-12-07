@@ -113,6 +113,7 @@ campaign:
   measure_s_min: 30                     # below this the design is infeasible within the daily quota: stop and ask
   measure_s_step: 5
   drain_max_s: 120
+  adequacy: {steady_min_s: 30, min_requests: 30}   # amendment A1 (pre-data): M - E2E_p95 >= 30 s, >= 30 requests
   offsets:                              # seconds from slot start; fixed whatever measure_s is
     probe_first: {probe: 30, measure: 210}
     probe_last:  {measure: 30, probe: 520}

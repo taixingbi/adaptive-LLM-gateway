@@ -355,7 +355,13 @@ def freeze(cfg: dict) -> dict:
     if not all(caps.get(w, {}).get("complete") and caps[w].get("c_ref_rps") for w in WORKLOADS):
         raise Blocked(f"capacity not established for every workload: {caps}")
     frozen = _frozen_workloads()
-    des = freeze_design(effective_cfg(cfg, frozen), {w: caps[w]["c_ref_rps"] for w in WORKLOADS}, frozen)
+    c_ref = {w: caps[w]["c_ref_rps"] for w in WORKLOADS}
+    e2e = {}                                                                # A1: worst passing-step E2E p95 up to C_ref
+    for h in _jsonl(d / "steps.jsonl"):
+        v = (h.get("summary") or {}).get("e2e_ms", {}).get("p95")
+        if h["status"] == "pass" and v is not None and h["rate"] <= c_ref[h["workload"]] + 1e-9:
+            e2e[h["workload"]] = max(e2e.get(h["workload"], 0.0), v)
+    des = freeze_design(effective_cfg(cfg, frozen), c_ref, frozen, e2e)
     des["capacity"] = caps
     des["frozen_utc"] = datetime.now(timezone.utc).isoformat()
     (d / "frozen_design.json").write_text(json.dumps(des, indent=1, default=str))
