@@ -1,0 +1,29 @@
+25 passed, 1 deselected in 29.61s
+{
+ "utc": "2026-12-08T02:45:42.339494+00:00",
+ "arn": "arn:aws:sts::751605536513:assumed-role/slc-capacity-ec2-client/i-0e155e8538d1ef914",
+ "applied_quotas": {
+  "tpm": 8000000.0,
+  "rpm": 4000.0,
+  "model_tokens_per_day": 5760000000.0,
+  "cross_model_tokens_per_day": 150000000.0
+ },
+ "account_tokens_last_24h": 52117354.0,
+ "guard_tokens": 130000000,
+ "other_models_active_3h": [],
+ "calibration_day_fits_now": {
+  "W1,W2": true,
+  "W3,W4": false
+ },
+ "clock": "Reference ID    : A9FEA97B (169.254.169.123)\nStratum         : 4\nRef time (UTC)  : Tue Dec 08 02:45:35 2026\nSystem time     : 0.000000248 seconds slow of NTP time\nLast offset     : +0.000210667 seconds\nRMS offset      : 0.000468679 seconds\nFrequency       : 16.019 ppm fast\nResidual freq   : +0.024 ppm\nSkew            : 1.802 ppm\nRoot delay      : 0.000376364 seconds\nRoot dispersion : 0.000366595 s",
+ "checks": {
+  "account": true,
+  "role": true,
+  "region": true,
+  "quotas_match": true,
+  "no_other_bedrock_models_3h": true,
+  "clock_synced": true,
+  "cpu_count": true
+ },
+ "ok": true
+}

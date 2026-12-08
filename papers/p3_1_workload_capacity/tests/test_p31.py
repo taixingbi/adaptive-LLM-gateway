@@ -330,3 +330,12 @@ def test_steady_only_sensitivity_runs_on_synthetic():
     A.mark_slo(ev, rows, CFG)
     r = A.analyze(rows, ev, CFG, e2e_p95_ms={"W1": 1500, "W2": 2000, "W3": 8000, "W4": 9000})
     assert all(np.isfinite(v["est"]) for v in r["sensitivity_steady_only"]["RQ1_amplification_log"].values())
+
+
+def test_a0_check_accepts_real_step_summary():
+    from p31.sweep import step_summary
+    ev = [{"phase": "a0", "success": True, "input_tokens": 502, "output_tokens": o, "ttft_ms": 300, "tpot_ms": 4,
+           "e2e_ms": 800, "in_flight_at_start": 1} for o in [100] * 48]
+    summ = step_summary(ev, [], slo=CFG["workloads"]["W1"]["slo"], rate=0.5, steady_s=96, phase="a0")
+    probs, adj = R.a0_check(summ, CFG, "W1", max_tokens_stops=0)
+    assert summ["output_tokens"]["p50"] == 100 and probs and adj["points"] > CFG["workloads"]["W1"]["points"]

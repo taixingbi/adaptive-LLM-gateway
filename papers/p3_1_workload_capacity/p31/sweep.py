@@ -65,6 +65,7 @@ def step_summary(events: list[dict], samples: list[dict], *, slo: dict, rate: fl
         "ttft_ms": _pct([e.get("ttft_ms") for e in ok]), "tpot_ms": _pct([e.get("tpot_ms") for e in ok]),
         "e2e_ms": _pct([e.get("e2e_ms") for e in ok]),
         "input_tokens_mean": float(np.mean([e["input_tokens"] for e in ok if e.get("input_tokens")])) if ok else None,
+        "output_tokens": _pct([e.get("output_tokens") for e in ok]),
         "output_tokens_mean": float(np.mean([e["output_tokens"] for e in ok if e.get("output_tokens") is not None])) if ok else None,
         "concurrency_mean": float(np.mean(inflight)) if inflight else None,
         "concurrency_max": max(inflight) if inflight else None,

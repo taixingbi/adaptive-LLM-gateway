@@ -69,6 +69,8 @@ def run_unit(spec: dict, prefix: Path) -> dict:  # pragma: no cover - AWS
     cfg = spec["cfg"]
     k = cfg["client"]["worker_processes"]
     prefix.parent.mkdir(parents=True, exist_ok=True)
+    if list(prefix.parent.glob(prefix.name + ".*")):                       # raw data are never overwritten
+        raise FileExistsError(f"raw files already exist for {prefix}; move them aside (deviation log) before re-running")
     procs = []
     for i, rows in enumerate(split_rows(spec["rows"], k)):
         sp = Path(f"{prefix}.w{i}.spec.json")
