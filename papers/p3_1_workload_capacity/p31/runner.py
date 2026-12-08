@@ -99,6 +99,16 @@ def a0_check(s: dict, cfg: dict, w: str, *, max_tokens_stops: int) -> tuple[list
     return probs, adj
 
 
+def a0_interpolate(hist: list[dict], target: float) -> int | None:
+    """Amendment A2: second adjustment = points linearly interpolated between the last two measured attempts."""
+    if len(hist) < 2:
+        return None
+    (p0, o0), (p1, o1) = [(h["points"], h["summary"]["output_tokens"]["p50"]) for h in hist[-2:]]
+    if None in (o0, o1) or o1 == o0 or p1 == p0:
+        return None
+    return max(1, round(p0 + (target - o0) * (p1 - p0) / (o1 - o0)))
+
+
 def slot_plan(first_start: float, cfg: dict, design: dict, done: dict[int, str], now: float) -> list[tuple[int, float, str]]:
     """[(session index, start, run|missed)] for sessions not yet recorded. Never shifts a session."""
     c = cfg["campaign"]
@@ -244,7 +254,8 @@ def a0(cfg: dict, workloads: list[str]) -> dict:  # pragma: no cover - AWS
     res = {}
     with Heartbeat(d / "heartbeat.json", cfg["safety"]["heartbeat_s"]) as hb:
         for w in workloads:
-            for attempt in range(1 + cfg["workload_calibration"]["max_adjustments"]):
+            done_attempts = [r for r in _jsonl(d / "a0.jsonl") if r["workload"] == w]   # resume, never re-run an attempt
+            for attempt in range(len(done_attempts), 1 + cfg["workload_calibration"]["max_adjustments"]):
                 if w in frozen:
                     break
                 ecfg = effective_cfg(cfg, _jsonl(d / "a0_adjustments.jsonl") and
@@ -276,6 +287,11 @@ def a0(cfg: dict, workloads: list[str]) -> dict:  # pragma: no cover - AWS
                                  "output_tokens_p99": summ["output_tokens"]["p99"], "frozen_utc": datetime.now(timezone.utc).isoformat()}
                     (d / "workloads_frozen.json").write_text(json.dumps(frozen, indent=1))
                     break
+                if adj and attempt >= 1:                                         # A2: interpolate the second adjustment
+                    hist_w = [r for r in _jsonl(d / "a0.jsonl") if r["workload"] == w]
+                    ip = a0_interpolate(hist_w, ecfg["workloads"][w]["output_target"])
+                    if ip is not None:
+                        adj = {**adj, "points": ip, "rule": "A2 interpolation"}
                 if adj and attempt < cfg["workload_calibration"]["max_adjustments"]:
                     _append(d / "a0_adjustments.jsonl", {"workload": w, "after_attempt": attempt, "problems": probs, "adjusted": adj})
                 else:

@@ -339,3 +339,9 @@ def test_a0_check_accepts_real_step_summary():
     summ = step_summary(ev, [], slo=CFG["workloads"]["W1"]["slo"], rate=0.5, steady_s=96, phase="a0")
     probs, adj = R.a0_check(summ, CFG, "W1", max_tokens_stops=0)
     assert summ["output_tokens"]["p50"] == 100 and probs and adj["points"] > CFG["workloads"]["W1"]["points"]
+
+
+def test_a2_interpolation_w2_case():
+    h = [{"points": 8, "summary": {"output_tokens": {"p50": 90.5}}}, {"points": 11, "summary": {"output_tokens": {"p50": 148.0}}}]
+    assert R.a0_interpolate(h, 128) == 10
+    assert R.a0_interpolate(h[:1], 128) is None

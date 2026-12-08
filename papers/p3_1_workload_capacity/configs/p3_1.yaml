@@ -78,7 +78,7 @@ workload_calibration:                   # A0: low-rate check of actual token cou
   input_tolerance: 0.05                 # mean input tokens within +-5% of input_target
   output_tolerance: 0.15                # median output tokens within +-15% of output_target
   output_p99_max_share_of_max_tokens: 0.85
-  max_adjustments: 1                    # one recorded re-calibration per workload; a second failure blocks
+  max_adjustments: 2                    # A2 (owner-approved 2026-12-08): 1st proportional, 2nd interpolated; a third failure blocks
 
 # --- P3.1-A capacity sweep -------------------------------------------------------------------------
 sweep:
