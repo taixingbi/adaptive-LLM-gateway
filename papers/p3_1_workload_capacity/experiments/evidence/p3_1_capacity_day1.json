@@ -9,5 +9,16 @@
   "ceiling_binding": "rpm",
   "steps": 14,
   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+ },
+ "W2": {
+  "complete": true,
+  "c_ref_rps": 24.97,
+  "limit": "quota-safe ceiling",
+  "lower_bound": true,
+  "reason": "confirmed",
+  "quota_safe_ceiling_rps": 24.968789013732835,
+  "ceiling_binding": "tpm",
+  "steps": 12,
+  "label": "lower bound: no boundary reached below the quota-safe ceiling"
  }
 }
