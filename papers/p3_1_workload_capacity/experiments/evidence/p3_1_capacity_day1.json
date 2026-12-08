@@ -1,0 +1,13 @@
+{
+ "W1": {
+  "complete": true,
+  "c_ref_rps": 53.33,
+  "limit": "quota-safe ceiling",
+  "lower_bound": true,
+  "reason": "confirmed",
+  "quota_safe_ceiling_rps": 53.333333333333336,
+  "ceiling_binding": "rpm",
+  "steps": 14,
+  "label": "lower bound: no boundary reached below the quota-safe ceiling"
+ }
+}
