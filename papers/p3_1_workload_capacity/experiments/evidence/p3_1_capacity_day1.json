@@ -20,5 +20,16 @@
   "ceiling_binding": "tpm",
   "steps": 12,
   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+ },
+ "W3": {
+  "complete": true,
+  "c_ref_rps": 53.25,
+  "limit": "quota-safe ceiling",
+  "lower_bound": true,
+  "reason": "confirmed",
+  "quota_safe_ceiling_rps": 53.25345315360293,
+  "ceiling_binding": "tpm",
+  "steps": 14,
+  "label": "lower bound: no boundary reached below the quota-safe ceiling"
  }
 }
