@@ -1,0 +1,34 @@
+{
+ "W1": {
+  "padding_sentences": 12,
+  "points": 10,
+  "input_tokens_mean": 503.0,
+  "output_tokens_mean": 125.04166666666667,
+  "output_tokens_p99": 179.53,
+  "frozen_utc": "2026-12-08T02:54:45.505191+00:00"
+ },
+ "W2": {
+  "padding_sentences": 102,
+  "points": 10,
+  "input_tokens_mean": 4016.0,
+  "output_tokens_mean": 123.5625,
+  "output_tokens_p99": 151.3,
+  "frozen_utc": "2026-12-08T11:53:45.446594+00:00"
+ },
+ "W3": {
+  "padding_sentences": 12,
+  "points": 60,
+  "input_tokens_mean": 503.0,
+  "output_tokens_mean": 932.1666666666666,
+  "output_tokens_p99": 1137.3,
+  "frozen_utc": "2026-12-09T03:44:07.455759+00:00"
+ },
+ "W4": {
+  "padding_sentences": 102,
+  "points": 72,
+  "input_tokens_mean": 4016.0,
+  "output_tokens_mean": 1051.9375,
+  "output_tokens_p99": 1277.06,
+  "frozen_utc": "2026-12-13T16:02:27.473464+00:00"
+ }
+}

@@ -1,0 +1,893 @@
+{
+ "feasible": true,
+ "branch": "C2 relative load, two_day (fallback)",
+ "adequacy": {
+  "ok": true,
+  "problems": [],
+  "per_condition": {
+   "W1-light": {
+    "e2e_p95_ms": 1039.8828387260437,
+    "steady_s": 49.0,
+    "requests": 587
+   },
+   "W1-medium": {
+    "e2e_p95_ms": 1039.8828387260437,
+    "steady_s": 49.0,
+    "requests": 1760
+   },
+   "W1-heavy": {
+    "e2e_p95_ms": 1039.8828387260437,
+    "steady_s": 49.0,
+    "requests": 2640
+   },
+   "W2-light": {
+    "e2e_p95_ms": 1015.8970117568969,
+    "steady_s": 49.0,
+    "requests": 274
+   },
+   "W2-medium": {
+    "e2e_p95_ms": 1015.8970117568969,
+    "steady_s": 49.0,
+    "requests": 823
+   },
+   "W2-heavy": {
+    "e2e_p95_ms": 1015.8970117568969,
+    "steady_s": 49.0,
+    "requests": 1236
+   },
+   "W3-light": {
+    "e2e_p95_ms": 2770.27907371521,
+    "steady_s": 47.2,
+    "requests": 585
+   },
+   "W3-medium": {
+    "e2e_p95_ms": 2770.27907371521,
+    "steady_s": 47.2,
+    "requests": 1757
+   },
+   "W3-heavy": {
+    "e2e_p95_ms": 2770.27907371521,
+    "steady_s": 47.2,
+    "requests": 2635
+   },
+   "W4-light": {
+    "e2e_p95_ms": 3240.6065702438354,
+    "steady_s": 46.8,
+    "requests": 213
+   },
+   "W4-medium": {
+    "e2e_p95_ms": 3240.6065702438354,
+    "steady_s": 46.8,
+    "requests": 638
+   },
+   "W4-heavy": {
+    "e2e_p95_ms": 3240.6065702438354,
+    "steady_s": 46.8,
+    "requests": 957
+   }
+  },
+  "rule": {
+   "steady_min_s": 30,
+   "min_requests": 30
+  }
+ },
+ "mode": "two_day",
+ "level_label": "fraction of C_ref(W)",
+ "c_ref_rps": {
+  "W1": 53.33,
+  "W2": 24.97,
+  "W3": 53.25,
+  "W4": 19.34
+ },
+ "reference_rps": {
+  "W1": 53.33,
+  "W2": 24.97,
+  "W3": 53.25,
+  "W4": 19.34
+ },
+ "rates_rps": {
+  "W1-light": 10.67,
+  "W1-medium": 32.0,
+  "W1-heavy": 48.0,
+  "W2-light": 4.99,
+  "W2-medium": 14.98,
+  "W2-heavy": 22.47,
+  "W3-light": 10.65,
+  "W3-medium": 31.95,
+  "W3-heavy": 47.93,
+  "W4-light": 3.87,
+  "W4-medium": 11.6,
+  "W4-heavy": 17.41
+ },
+ "measure_s": 50,
+ "block_starts_s": [
+  0,
+  28800,
+  57600,
+  86400,
+  115200,
+  144000
+ ],
+ "schedule": [
+  {
+   "block": 0,
+   "slot": 0,
+   "index": 0,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": true
+  },
+  {
+   "block": 0,
+   "slot": 1,
+   "index": 1,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 2,
+   "index": 2,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 3,
+   "index": 3,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": true
+  },
+  {
+   "block": 0,
+   "slot": 4,
+   "index": 4,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 0,
+   "slot": 5,
+   "index": 5,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 6,
+   "index": 6,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 7,
+   "index": 7,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": true
+  },
+  {
+   "block": 0,
+   "slot": 8,
+   "index": 8,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": true
+  },
+  {
+   "block": 0,
+   "slot": 9,
+   "index": 9,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 10,
+   "index": 10,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": false
+  },
+  {
+   "block": 0,
+   "slot": 11,
+   "index": 11,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 0,
+   "index": 12,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": false
+  },
+  {
+   "block": 1,
+   "slot": 1,
+   "index": 13,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 2,
+   "index": 14,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 3,
+   "index": 15,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 1,
+   "slot": 4,
+   "index": 16,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 1,
+   "slot": 5,
+   "index": 17,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 6,
+   "index": 18,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 7,
+   "index": 19,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": false
+  },
+  {
+   "block": 1,
+   "slot": 8,
+   "index": 20,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": false
+  },
+  {
+   "block": 1,
+   "slot": 9,
+   "index": 21,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 10,
+   "index": 22,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": true
+  },
+  {
+   "block": 1,
+   "slot": 11,
+   "index": 23,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 0,
+   "index": 24,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 2,
+   "slot": 1,
+   "index": 25,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 2,
+   "index": 26,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 3,
+   "index": 27,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": true
+  },
+  {
+   "block": 2,
+   "slot": 4,
+   "index": 28,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": true
+  },
+  {
+   "block": 2,
+   "slot": 5,
+   "index": 29,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 6,
+   "index": 30,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 7,
+   "index": 31,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": true
+  },
+  {
+   "block": 2,
+   "slot": 8,
+   "index": 32,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 2,
+   "slot": 9,
+   "index": 33,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 10,
+   "index": 34,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": false
+  },
+  {
+   "block": 2,
+   "slot": 11,
+   "index": 35,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 0,
+   "index": 36,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": false
+  },
+  {
+   "block": 3,
+   "slot": 1,
+   "index": 37,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 2,
+   "index": 38,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 3,
+   "index": 39,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 3,
+   "slot": 4,
+   "index": 40,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": false
+  },
+  {
+   "block": 3,
+   "slot": 5,
+   "index": 41,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 6,
+   "index": 42,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 7,
+   "index": 43,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": false
+  },
+  {
+   "block": 3,
+   "slot": 8,
+   "index": 44,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": false
+  },
+  {
+   "block": 3,
+   "slot": 9,
+   "index": 45,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 10,
+   "index": 46,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 3,
+   "slot": 11,
+   "index": 47,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 0,
+   "index": 48,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": true
+  },
+  {
+   "block": 4,
+   "slot": 1,
+   "index": 49,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 2,
+   "index": 50,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 3,
+   "index": 51,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": true
+  },
+  {
+   "block": 4,
+   "slot": 4,
+   "index": 52,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": true
+  },
+  {
+   "block": 4,
+   "slot": 5,
+   "index": 53,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 6,
+   "index": 54,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 7,
+   "index": 55,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 4,
+   "slot": 8,
+   "index": 56,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 4,
+   "slot": 9,
+   "index": 57,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 10,
+   "index": 58,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": false
+  },
+  {
+   "block": 4,
+   "slot": 11,
+   "index": 59,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 0,
+   "index": 60,
+   "symbol": 4,
+   "workload": "W3",
+   "level": "heavy",
+   "condition": "W3-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 5,
+   "slot": 1,
+   "index": 61,
+   "symbol": 5,
+   "workload": "W1",
+   "level": "light",
+   "condition": "W1-light",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 2,
+   "index": 62,
+   "symbol": 3,
+   "workload": "W4",
+   "level": "light",
+   "condition": "W4-light",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 3,
+   "index": 63,
+   "symbol": 6,
+   "workload": "W2",
+   "level": "medium",
+   "condition": "W2-medium",
+   "probe_first": false
+  },
+  {
+   "block": 5,
+   "slot": 4,
+   "index": 64,
+   "symbol": 2,
+   "workload": "W4",
+   "level": "medium",
+   "condition": "W4-medium",
+   "probe_first": false
+  },
+  {
+   "block": 5,
+   "slot": 5,
+   "index": 65,
+   "symbol": 7,
+   "workload": "W3",
+   "level": "medium",
+   "condition": "W3-medium",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 6,
+   "index": 66,
+   "symbol": 1,
+   "workload": "W1",
+   "level": "medium",
+   "condition": "W1-medium",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 7,
+   "index": 67,
+   "symbol": 8,
+   "workload": "W1",
+   "level": "heavy",
+   "condition": "W1-heavy",
+   "probe_first": false
+  },
+  {
+   "block": 5,
+   "slot": 8,
+   "index": 68,
+   "symbol": 0,
+   "workload": "W3",
+   "level": "light",
+   "condition": "W3-light",
+   "probe_first": false
+  },
+  {
+   "block": 5,
+   "slot": 9,
+   "index": 69,
+   "symbol": 9,
+   "workload": "W4",
+   "level": "heavy",
+   "condition": "W4-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 10,
+   "index": 70,
+   "symbol": 11,
+   "workload": "W2",
+   "level": "heavy",
+   "condition": "W2-heavy",
+   "probe_first": true
+  },
+  {
+   "block": 5,
+   "slot": 11,
+   "index": 71,
+   "symbol": 10,
+   "workload": "W2",
+   "level": "light",
+   "condition": "W2-light",
+   "probe_first": false
+  }
+ ],
+ "tokens": {
+  "measure_s": 50,
+  "requests": 88950,
+  "input_tokens": 139613928.0,
+  "output_tokens_expected": 47130228.625,
+  "output_tokens_worst": 76101480.0,
+  "tokens_expected": 186744156.625,
+  "tokens_worst": 215715408.0,
+  "bedrock_usd_expected": 11.484719487500001,
+  "bedrock_usd_worst": 15.540694680000001,
+  "tokens_worst_per_24h": 107857704.0
+ },
+ "design_hash": "4aed03dd812b39c3a1f5741a6ca977c82e307ba5bd8a8078a5b4c8fb2a3e971f",
+ "capacity": {
+  "W1": {
+   "complete": true,
+   "c_ref_rps": 53.33,
+   "limit": "quota-safe ceiling",
+   "lower_bound": true,
+   "reason": "confirmed",
+   "quota_safe_ceiling_rps": 53.333333333333336,
+   "ceiling_binding": "rpm",
+   "steps": 14,
+   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+  },
+  "W2": {
+   "complete": true,
+   "c_ref_rps": 24.97,
+   "limit": "quota-safe ceiling",
+   "lower_bound": true,
+   "reason": "confirmed",
+   "quota_safe_ceiling_rps": 24.968789013732835,
+   "ceiling_binding": "tpm",
+   "steps": 12,
+   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+  },
+  "W3": {
+   "complete": true,
+   "c_ref_rps": 53.25,
+   "limit": "quota-safe ceiling",
+   "lower_bound": true,
+   "reason": "confirmed",
+   "quota_safe_ceiling_rps": 53.25345315360293,
+   "ceiling_binding": "tpm",
+   "steps": 14,
+   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+  },
+  "W4": {
+   "complete": true,
+   "c_ref_rps": 19.34,
+   "limit": "quota-safe ceiling",
+   "lower_bound": true,
+   "reason": "confirmed",
+   "quota_safe_ceiling_rps": 19.3376843123036,
+   "ceiling_binding": "tpm",
+   "steps": 11,
+   "label": "lower bound: no boundary reached below the quota-safe ceiling"
+  }
+ },
+ "frozen_utc": "2026-12-13T16:35:07.430416+00:00"
+}
