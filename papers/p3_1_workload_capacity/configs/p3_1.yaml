@@ -77,8 +77,8 @@ workload_calibration:                   # A0: low-rate check of actual token cou
   requests: 48                          # each prompt 3 times
   input_tolerance: 0.05                 # mean input tokens within +-5% of input_target
   output_tolerance: 0.15                # median output tokens within +-15% of output_target
-  output_p99_max_share_of_max_tokens: 0.85
-  max_adjustments: 2                    # A2 (owner-approved 2026-12-08): 1st proportional, 2nd interpolated; a third failure blocks
+  output_p99_max_share_of_max_tokens: 0.90   # A3 (owner-approved 2026-12-13): was 0.85; truncation guard, none truncated
+  max_adjustments: 3                    # A2: 1st proportional, 2nd interpolated. A3: a 3rd only as an explicitly recorded confirmation (W4 72 pts); failure blocks
 
 # --- P3.1-A capacity sweep -------------------------------------------------------------------------
 sweep:
