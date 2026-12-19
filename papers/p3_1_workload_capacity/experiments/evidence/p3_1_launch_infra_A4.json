@@ -1,0 +1,66 @@
+{
+ "what": "A4 launch moved from a session-dependent local timer to an AWS-native one-time launch (operational change; scientific protocol, runner and data unchanged)",
+ "owner_request_utc": "2026-12-19 (Sat ~14:35 ET) (pasted requirements: EventBridge Scheduler -> Lambda -> EC2 -> systemd)",
+ "iam_approval": "owner, 2026-12-19: use ResearchAdmin for provisioning; Lambda, Scheduler and EC2 use service execution roles; no ResearchAdmin credentials embedded in Lambda or EC2",
+ "resources": {
+  "schedule": "p31-a4-launch, at(2026-12-21T03:05:00) America/New_York, ActionAfterCompletion DELETE, retry 3 / 1800 s",
+  "lambda": "p31-launch-gate (python3.12 arm64), role p31-launch-gate, async retries 0, log group /aws/lambda/p31-launch-gate (30 d)",
+  "scheduler_role": "p31-scheduler-invoke (lambda:InvokeFunction on p31-launch-gate only)",
+  "ec2_role_addition": "inline policy p31-campaign-ops on slc-capacity-ec2-client (S3 read control/state/status, write runs/status, PutMetricData P31/Campaign)",
+  "bucket": "s3://p31-campaign-751605536513-use1 (private, SSE-S3, versioned, TLS-only, noncurrent 30 d)",
+  "ec2_units": "p31-campaign.service (enabled), p31-sync.timer (5 min; skipped while a session is running)"
+ },
+ "launch_window_ny": "Mon 2026-12-21 02:55-03:45",
+ "gates": [
+  "account",
+  "approval",
+  "window",
+  "quiet_3h",
+  "budget",
+  "quota",
+  "campaign_state",
+  "ec2",
+  "lock_supported"
+ ],
+ "dry_run_in_aws_20261219T1943Z": {
+  "passed": true,
+  "budget_projection": {
+   "used_usd": 22.559,
+   "ec2_to_come_usd": 9.008,
+   "infra_reserve_usd": 0.5,
+   "bedrock_worst_usd": 3.203,
+   "projected_total_usd": 35.271,
+   "cap_usd": 45.0
+  },
+  "observed": {
+   "account_invocations_3h": 0.0,
+   "other_models_active": [],
+   "account_24h_tokens": 4018078.0,
+   "applied_cross_model": 150000000.0,
+   "instance_state": "stopped",
+   "markers": []
+  },
+  "runtime": {
+   "boto3": "1.43.127",
+   "botocore": "1.43.127"
+  }
+ },
+ "ec2_verification_20261219T1946Z": {
+  "ebs_equals_mac_sha256": true,
+  "launcher_dry_run": "passed (integrity, A4 ledger fix on temp copy, tests, read-only preflight); campaign not started; no Bedrock calls",
+  "s3_checkpoint": "2373 objects, 336 MB (2370 run files + launcher.log + 2 dry-run preflights)",
+  "unauthorized_reboot": "service exited idle (no launch lock), 120-min dead-man armed; instance stopped after test"
+ },
+ "files_sha256": {
+  "infra/scheduler/launch_gate.py": "25d174af5867a30211a50c735f8838bfabdb2fd1d0e803e35f1858c56dee23bc",
+  "infra/scheduler/ec2/p31_campaign.sh": "e1ee73cecb711cafc66f061a5fddab106fba0acf2571eeeb377e150be779ba34",
+  "infra/scheduler/ec2/p31_sync.sh": "f97a324414d7c1202812428426fdea1aad4525c5f9414679d04496bfdcb3f9ab",
+  "infra/scheduler/state/approval.json": "ebe8bf883abbf36bd35a025d5c7ea00285391d24e2d0d97a99463416624cead4",
+  "infra/scheduler/state/launch_plan.json": "c6756ebe047750266178299049ad3755aa0d1164abc794478052a69c436a322c",
+  "experiments/runs/p3_1/ledger.json": "6a45c6c7c748829165f594317a16f8e43e59ebac70e560bc034ba9106a8542f4",
+  "experiments/runs/p3_1/sessions.jsonl": "34b670762398fdbaa061beaa7596ed86af3cc1d82dd0ac3de6dcb6bd1278d78a",
+  "experiments/runs/p3_1/reschedule.json": "e036788107630650f2d085f0a613e908d4fc1f7f43dba7a2de11ef90572463d6"
+ },
+ "local_timer": "byduvmg2w deleted 2026-12-19 after verification",
+ "cleanup": "infra/scheduler/teardown.sh scheduling (after the campaign); teardown.sh bucket (after the Mac copy is verified)"
+}

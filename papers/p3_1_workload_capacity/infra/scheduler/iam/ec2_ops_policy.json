@@ -1,0 +1,12 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "ReadLaunchControlAndState", "Effect": "Allow", "Action": "s3:GetObject",
+     "Resource": ["arn:aws:s3:::p31-campaign-751605536513-use1/control/*", "arn:aws:s3:::p31-campaign-751605536513-use1/state/*", "arn:aws:s3:::p31-campaign-751605536513-use1/status/*"]},
+    {"Sid": "ListForSync", "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::p31-campaign-751605536513-use1"},
+    {"Sid": "WriteCheckpointsAndStatus", "Effect": "Allow", "Action": "s3:PutObject",
+     "Resource": ["arn:aws:s3:::p31-campaign-751605536513-use1/runs/*", "arn:aws:s3:::p31-campaign-751605536513-use1/status/*"]},
+    {"Sid": "OwnMetricsOnly", "Effect": "Allow", "Action": "cloudwatch:PutMetricData", "Resource": "*",
+     "Condition": {"StringEquals": {"cloudwatch:namespace": "P31/Campaign"}}}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+ "amendment_A4": {
+  "approved": true,
+  "approved_by": "owner (AskUserQuestion, 2026-12-18)",
+  "text": "docs/PREREGISTRATION.md row 2026-12-18 22:51"
+ },
+ "approved": true,
+ "approved_by": "owner (P3.1 Autonomous Experiment Execution Approval)",
+ "approved_utc": "2026-12-07T16:58:12Z",
+ "budget_usd": 45,
+ "created_utc": "2026-12-19T19:37:34.285886+00:00",
+ "design_hash": "4aed03dd812b39c3a1f5741a6ca977c82e307ba5bd8a8078a5b4c8fb2a3e971f",
+ "launch_window_local": "Mon 2026-12-21 02:55-03:45 America/New_York (s60 probe starts 03:57)",
+ "launch_window_ts": {
+  "from": 1797839700.0,
+  "until": 1797842700.0
+ },
+ "reschedule_sha256": "e036788107630650f2d085f0a613e908d4fc1f7f43dba7a2de11ef90572463d6",
+ "scope": [
+  "workload_calibration",
+  "sweep",
+  "campaign"
+ ]
+}

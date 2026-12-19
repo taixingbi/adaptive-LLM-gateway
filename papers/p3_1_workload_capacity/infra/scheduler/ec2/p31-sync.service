@@ -1,0 +1,10 @@
+[Unit]
+Description=P3.1 checkpoint to S3 and CloudWatch status
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ec2-user
+Nice=19
+ExecStart=/home/ec2-user/p31-ops/p31_sync.sh

@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "ReadOnlyGateChecks", "Effect": "Allow",
+     "Action": ["sts:GetCallerIdentity", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics", "servicequotas:GetServiceQuota", "ec2:DescribeInstances"],
+     "Resource": "*"},
+    {"Sid": "StartOnlyTheP31Instance", "Effect": "Allow", "Action": "ec2:StartInstances",
+     "Resource": "arn:aws:ec2:us-east-1:751605536513:instance/i-0e155e8538d1ef914",
+     "Condition": {"StringEquals": {"aws:ResourceTag/Project": "p3-1-workload-capacity"}}},
+    {"Sid": "ReadGateInputs", "Effect": "Allow", "Action": "s3:GetObject",
+     "Resource": ["arn:aws:s3:::p31-campaign-751605536513-use1/state/*", "arn:aws:s3:::p31-campaign-751605536513-use1/control/*", "arn:aws:s3:::p31-campaign-751605536513-use1/status/*"]},
+    {"Sid": "ListForExistenceChecks", "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::p31-campaign-751605536513-use1"},
+    {"Sid": "WriteLockAndStatus", "Effect": "Allow", "Action": "s3:PutObject",
+     "Resource": ["arn:aws:s3:::p31-campaign-751605536513-use1/control/launch.lock", "arn:aws:s3:::p31-campaign-751605536513-use1/status/launch_gate*"]},
+    {"Sid": "OwnMetricsOnly", "Effect": "Allow", "Action": "cloudwatch:PutMetricData", "Resource": "*",
+     "Condition": {"StringEquals": {"cloudwatch:namespace": "P31/Campaign"}}},
+    {"Sid": "OwnLogsOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+     "Resource": "arn:aws:logs:us-east-1:751605536513og-group:/aws/lambda/p31-launch-gate:*"}
+  ]
+}

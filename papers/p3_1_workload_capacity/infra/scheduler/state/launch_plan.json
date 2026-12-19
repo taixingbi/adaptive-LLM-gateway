@@ -1,0 +1,37 @@
+{
+ "a4_ec2_counted_h": 48,
+ "caps": {
+  "cost_usd_total": 45.0,
+  "duration_h": 50,
+  "requests_total": 400000,
+  "tokens_per_utc_day": 120000000
+ },
+ "design_hash": "4aed03dd812b39c3a1f5741a6ca977c82e307ba5bd8a8078a5b4c8fb2a3e971f",
+ "ec2": {
+  "dead_man_hours": 52,
+  "ebs_gb": 30,
+  "ebs_usd_per_gb_month": 0.08,
+  "instance_type": "c7g.xlarge",
+  "ipv4_usd_per_hour": 0.005,
+  "shutdown_behavior": "stop",
+  "usd_per_hour": 0.145
+ },
+ "infra_reserve_usd": 0.5,
+ "n_sessions_total": 72,
+ "quota": {
+  "cross_model_tokens_per_day": 150000000,
+  "headroom_tokens": 20000000
+ },
+ "remaining_worst": {
+  "requests": 17525,
+  "tokens": 44621953.0,
+  "tokens_by_utc_day": {
+   "2026-12-21": 37007880.0,
+   "2026-12-22": 7614073.0
+  },
+  "usd": 3.203456794999972
+ },
+ "run_end_local": "Tue 2026-12-22 01:30 America/New_York",
+ "run_end_ts": 1797921000.0,
+ "study": "p3_1_workload_capacity"
+}

@@ -1,0 +1,15 @@
+[Unit]
+Description=P3.1 A4 campaign launcher (acts only on a launch-gate lock in S3)
+Wants=network-online.target
+After=network-online.target chronyd.service
+
+[Service]
+Type=simple
+User=ec2-user
+ExecStart=/home/ec2-user/p31-ops/p31_campaign.sh
+Restart=no
+KillMode=control-group
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
