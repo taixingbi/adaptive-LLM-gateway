@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bedrock Observability</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f6f6f4; --surface-1: #ffffff; --border: #e4e4e0; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666; --text-muted: #8a8a8a;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --ref: #666666; --band: rgba(0,0,0,0.045);
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --ctl: #ffffff; --ctl-on: #191919; --ctl-on-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #111111; --surface-1: #191919; --border: #2c2c2c; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --ref: #9c9c9c; --band: rgba(255,255,255,0.05);
+    --ctl: #222222; --ctl-on: #efefef; --ctl-on-text: #111111;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #111111; --surface-1: #191919; --border: #2c2c2c; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-muted: #7a7a7a;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --ref: #9c9c9c; --band: rgba(255,255,255,0.05);
+  --ctl: #222222; --ctl-on: #efefef; --ctl-on-text: #111111;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.viz-root { background: var(--page); color: var(--text-primary);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 650; letter-spacing: -0.01em; }
+.ctl { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; }
+select, button { font: inherit; color: var(--text-primary); background: var(--ctl); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+select { max-width: 340px; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible, .hit:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.switch input { width: 30px; height: 16px; appearance: none; background: var(--border); border-radius: 8px; position: relative; cursor: pointer; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-1); transition: left .15s; }
+.switch input:checked { background: var(--good); }
+.switch input:checked::after { left: 16px; }
+.spacer { flex: 1; }
+.meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--text-primary); background: var(--surface-1); }
+.pill .ico { font-size: 11px; line-height: 1; }
+.filters { display: flex; gap: 10px; align-items: center; padding: 12px 0; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--ctl); }
+.seg button { border: 0; border-radius: 0; padding: 5px 12px; background: transparent; border-right: 1px solid var(--border); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ctl-on); color: var(--ctl-on-text); font-weight: 600; }
+.note { font-size: 12px; color: var(--text-secondary); }
+.banner { display: none; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); font-size: 13px; }
+.banner.show { display: flex; gap: 8px; align-items: baseline; }
+.banner .ico { font-weight: 700; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; min-height: 86px; }
+.card .lbl { font-size: 12px; color: var(--text-secondary); }
+.card .val { font-size: 24px; font-weight: 640; margin-top: 4px; font-variant-numeric: proportional-nums; letter-spacing: -0.01em; }
+.card .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 14px; }
+.chart { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 8px; position: relative; transition: opacity .2s; }
+.chart.loading { opacity: .55; }
+.chart h2 { font-size: 14px; margin: 0; font-weight: 620; }
+.chart .sub { font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; min-height: 18px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { overflow: visible; }
+.plot { position: relative; }
+.plot > svg { display: block; width: 100%; overflow: visible; }
+.tip svg { flex: none; }
+.axis text, .elabel { font-size: 11px; fill: var(--text-secondary); }
+.elabel { font-size: 11px; }
+.empty { font-size: 12px; fill: var(--text-muted); }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 8px 10px; font-size: 12px; min-width: 190px; display: none; z-index: 5; }
+.tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.tip .r b { font-weight: 650; min-width: 64px; font-variant-numeric: tabular-nums; }
+.tip .r span { color: var(--text-secondary); }
+.tip .x { color: var(--text-muted); margin-top: 4px; font-size: 11px; }
+details.table { margin-top: 14px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+details.table summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.tablewrap { max-height: 420px; overflow: auto; margin-top: 8px; }
+table { border-collapse: collapse; font-size: 12px; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--surface-1); color: var(--text-secondary); font-weight: 600; }
+td:first-child, th:first-child { text-align: left; }
+footer { margin-top: 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+footer code { font-size: 11.5px; }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .wrap { padding: 12px; } }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <h1>Bedrock Observability</h1>
+    <label class="ctl">Region <select id="region" aria-label="AWS region"></select></label>
+    <label class="ctl">Model / inference profile <select id="model" aria-label="Model or inference profile"></select></label>
+    <label class="switch ctl"><input type="checkbox" id="auto" checked aria-label="Auto-refresh every 10 seconds"> Auto-refresh 10 s</label>
+    <button id="refresh" type="button">Refresh</button>
+    <span class="spacer"></span>
+    <div class="meta">
+      <span>Last updated <b id="updated">—</b></span>
+      <span class="pill" id="fresh" role="status"><span class="ico">○</span><span class="txt">Connecting</span></span>
+    </div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Time range">
+    <div class="seg" id="ranges">
+      <button type="button" data-r="15m" aria-pressed="false">15m</button>
+      <button type="button" data-r="1h" aria-pressed="true">1h</button>
+      <button type="button" data-r="1d" aria-pressed="false">1d</button>
+      <button type="button" data-r="1w" aria-pressed="false">1w</button>
+      <button type="button" data-r="1m" aria-pressed="false">1m</button>
+    </div>
+    <span class="note" id="rangenote"></span>
+  </div>
+
+  <div class="banner" id="banner" role="alert"><span class="ico"></span><span class="txt"></span></div>
+
+  <section class="cards" id="cards" aria-label="Summary"></section>
+
+  <section class="grid">
+    <div class="chart" id="c-tpm"><h2>TPM quota usage</h2><div class="sub"></div><div class="legend"></div><div class="plot"></div></div>
+    <div class="chart" id="c-rpm"><h2>Requests per minute</h2><div class="sub"></div><div class="legend"></div><div class="plot"></div></div>
+    <div class="chart" id="c-tok"><h2>Token composition</h2><div class="sub"></div><div class="legend"></div><div class="plot"></div></div>
+    <div class="chart" id="c-util"><h2>Quota utilization</h2><div class="sub"></div><div class="legend"></div><div class="plot"></div></div>
+    <div class="chart" id="c-err"><h2>Errors</h2><div class="sub"></div><div class="legend"></div><div class="plot"></div></div>
+  </section>
+
+  <details class="table" id="tbl"><summary>Data table (all buckets in the window)</summary><div class="tablewrap"><table><thead></thead><tbody></tbody></table></div></details>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------- pure helpers (node-tested)
+const RANGES = { "15m": [900, 60], "1h": [3600, 60], "1d": [86400, 300], "1w": [604800, 1800], "1m": [2592000, 3600] };
+const LOOKBACK_S = 900;            // re-request the last 15 min each poll: late CloudWatch corrections replace earlier values
+
+function bucketKey(model, region, ts) { return model + "|" + region + "|" + ts; }
+
+function windowFor(rangeKey, nowS) {
+  const [span, res] = RANGES[rangeKey];
+  const start = Math.floor((nowS - span) / res) * res;
+  return { start, end: nowS, res, span };
+}
+
+// Incremental request start: everything on first load, else the newest bucket minus the lookback (never before the window).
+function incrementalStart(map, win) {
+  let last = -Infinity;
+  for (const b of map.values()) if (b.ts > last) last = b.ts;
+  if (!isFinite(last)) return win.start;
+  const back = Math.max(LOOKBACK_S, 2 * win.res);
+  return Math.max(win.start, Math.floor((last - back) / win.res) * win.res);
+}
+
+// Merge a response into the map: same (model, region, ts) replaces (revisions), older-than-window buckets are dropped.
+function mergeBuckets(map, model, region, buckets, win) {
+  let added = 0, revised = 0;
+  for (const b of buckets) {
+    const k = bucketKey(model, region, b.ts);
+    if (map.has(k)) { if (JSON.stringify(map.get(k)) !== JSON.stringify(b)) revised++; }
+    else added++;
+    map.set(k, b);
+  }
+  for (const [k, b] of map) if (b.ts < win.start) map.delete(k);
+  return { added, revised };
+}
+
+function sortedBuckets(map) { return [...map.values()].sort((a, b) => a.ts - b.ts); }
+
+function backoffMs(failures) { return failures <= 0 ? 10000 : Math.min(60000, 10000 * Math.pow(2, failures - 1)); }
+
+function fmtNum(v) {
+  if (v === null || v === undefined || !isFinite(v)) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v / 1e9).toFixed(a >= 1e10 ? 1 : 2) + "B";
+  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 1 : 2) + "M";
+  if (a >= 1e3) return (v / 1e3).toFixed(a >= 1e4 ? 1 : 2) + "K";
+  if (a === 0) return "0";
+  if (a < 10) return v.toFixed(a < 1 ? 2 : 1).replace(/\.0+$/, "");
+  return Math.round(v).toString();
+}
+function fmtPct(f) {
+  if (f === null || f === undefined || !isFinite(f)) return "—";
+  const p = f * 100;
+  if (p === 0) return "0%";
+  if (p < 0.01) return "<0.01%";
+  if (p < 1) return p.toFixed(2) + "%";
+  if (p < 10) return p.toFixed(1) + "%";
+  return Math.round(p) + "%";
+}
+
+if (typeof module !== "undefined") { module.exports = { RANGES, LOOKBACK_S, bucketKey, windowFor, incrementalStart, mergeBuckets, sortedBuckets, backoffMs, fmtNum, fmtPct }; }
+</script>
+
+<script>
+"use strict";
+(function () {
+if (typeof document === "undefined") return;
+const $ = (s, el = document) => el.querySelector(s);
+const NY = "America/New_York";
+const fmtT = new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit" });
+const fmtD = new Intl.DateTimeFormat("en-US", { timeZone: NY, month: "short", day: "numeric" });
+const fmtDT = new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const fmtS = new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
+const SVGNS = "http://www.w3.org/2000/svg";
+const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+const S = {
+  region: null, model: null, range: "1h", auto: true, map: new Map(), meta: null, latest: null, health: null,
+  inflight: false, ctrl: null, gen: 0, failures: 0, lastOk: 0, lastErr: null, timer: null, polls: 0, skew: 0, catalog: null,
+};
+
+// ------------------------------------------------------------------------------------------------ persistence
+function save() { try { localStorage.setItem("bedrock-obs", JSON.stringify({ region: S.region, model: S.model, range: S.range, auto: S.auto })); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem("bedrock-obs") || "{}"); } catch (e) { return {}; } }
+
+// ------------------------------------------------------------------------------------------------ fetch
+async function getJSON(path, params, signal) {
+  const u = new URL(path, location.origin);
+  for (const [k, v] of Object.entries(params || {})) if (v !== null && v !== undefined) u.searchParams.set(k, v);
+  const r = await fetch(u, { signal, cache: "no-store" });
+  let body = null;
+  try { body = await r.json(); } catch (e) { /* non-JSON */ }
+  if (!r.ok) throw new Error((body && body.error) || ("HTTP " + r.status));
+  return body;
+}
+
+function nowS() { return Date.now() / 1000 + S.skew; }
+
+async function poll(full) {
+  if (S.inflight || !S.model) return;                   // never overlap polls
+  S.inflight = true;
+  const gen = S.gen;
+  const ctrl = new AbortController(); S.ctrl = ctrl;
+  const to = setTimeout(() => ctrl.abort(), 20000);
+  document.querySelectorAll(".chart").forEach((c) => c.classList.toggle("loading", full || S.map.size === 0));
+  try {
+    const win = windowFor(S.range, nowS());
+    const start = full ? win.start : incrementalStart(S.map, win);
+    const p = { model: S.model, region: S.region, resolution: win.res };
+    const [m, lt] = await Promise.all([
+      getJSON("/api/metrics", { ...p, start: Math.floor(start), end: Math.floor(win.end) }, ctrl.signal),
+      getJSON("/api/latest", { model: S.model, region: S.region }, ctrl.signal),
+    ]);
+    if (gen !== S.gen) return;                           // selection changed meanwhile: drop the stale response
+    S.skew = m.server_now_ts - Date.now() / 1000;
+    const winNow = windowFor(S.range, m.server_now_ts);
+    mergeBuckets(S.map, S.model, S.region, m.buckets, winNow);
+    S.meta = m; S.latest = lt;
+    if (S.polls % 3 === 0 || !S.health) {
+      try { S.health = await getJSON("/api/health", { model: S.model, region: S.region }, ctrl.signal); } catch (e) { S.health = { ok: false, error: e.message, freshness: "error" }; }
+    }
+    S.polls++; S.failures = 0; S.lastOk = Date.now(); S.lastErr = null;
+  } catch (e) {
+    if (gen !== S.gen) return;
+    S.failures++; S.lastErr = e.name === "AbortError" ? "request timed out" : e.message;
+  } finally {
+    clearTimeout(to);
+    if (gen === S.gen) { S.inflight = false; render(); schedule(); }
+  }
+}
+
+function schedule() {
+  clearTimeout(S.timer);
+  if (!S.auto) return;
+  S.timer = setTimeout(() => poll(false), backoffMs(S.failures));
+}
+
+function reset() {                                    // selection changed: abort, clear, full reload
+  S.gen++; if (S.ctrl) S.ctrl.abort(); S.inflight = false; S.map.clear(); S.meta = null; S.latest = null; S.health = null; S.polls = 0;
+  save(); writeHash(); render(); poll(true);
+}
+
+function writeHash() { history.replaceState(null, "", "#" + new URLSearchParams({ region: S.region || "", model: S.model || "", range: S.range }).toString()); }
+
+// ------------------------------------------------------------------------------------------------ controls
+async function init() {
+  const saved = load();
+  const h = new URLSearchParams(location.hash.slice(1));
+  S.range = h.get("range") || saved.range || "1h"; if (!RANGES[S.range]) S.range = "1h";
+  S.auto = saved.auto !== undefined ? saved.auto : true;
+  $("#auto").checked = S.auto;
+  let cat;
+  for (let i = 0; ; i++) {
+    try { cat = await getJSON("/api/models"); break; }
+    catch (e) { S.lastErr = e.message; S.failures = i + 1; renderStatus(); await new Promise((r) => setTimeout(r, backoffMs(i + 1))); }
+  }
+  S.catalog = cat;
+  const regions = cat.regions.filter((r) => r.models.length);
+  S.region = [h.get("region"), saved.region, cat.default_region].find((r) => regions.some((x) => x.region === r)) || (regions[0] || {}).region;
+  fillRegions(regions);
+  fillModels(h.get("model") || saved.model);
+  bind();
+  reset();
+}
+
+function fillRegions(regions) {
+  const sel = $("#region"); sel.textContent = "";
+  for (const r of regions) { const o = document.createElement("option"); o.value = r.region; o.textContent = r.region + " (" + r.models.length + ")"; sel.appendChild(o); }
+  sel.value = S.region;
+}
+function fillModels(preferred) {
+  const reg = S.catalog.regions.find((r) => r.region === S.region);
+  const sel = $("#model"); sel.textContent = "";
+  const groups = [["Active in last 3 h", reg.models.filter((m) => m.active_3h)], ["All models with metrics", reg.models.filter((m) => !m.active_3h)]];
+  for (const [label, ms] of groups) {
+    if (!ms.length) continue;
+    const g = document.createElement("optgroup"); g.label = label;
+    for (const m of ms) { const o = document.createElement("option"); o.value = m.model; o.textContent = m.model; g.appendChild(o); }
+    sel.appendChild(g);
+  }
+  const names = reg.models.map((m) => m.model);
+  S.model = names.includes(preferred) ? preferred : (names.includes("us.amazon.nova-micro-v1:0") ? "us.amazon.nova-micro-v1:0" : names[0]);
+  sel.value = S.model;
+}
+function bind() {
+  $("#region").addEventListener("change", (e) => { S.region = e.target.value; fillModels(S.model); reset(); });
+  $("#model").addEventListener("change", (e) => { S.model = e.target.value; reset(); });
+  $("#auto").addEventListener("change", (e) => { S.auto = e.target.checked; save(); if (S.auto) poll(false); else clearTimeout(S.timer); render(); });
+  $("#refresh").addEventListener("click", () => poll(false));
+  document.querySelectorAll("#ranges button").forEach((b) => b.addEventListener("click", () => { S.range = b.dataset.r; reset(); }));
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+  setInterval(renderStatus, 1000);
+}
+
+// ------------------------------------------------------------------------------------------------ status
+function setPill(kind, icon, text, title) {
+  const p = $("#fresh"); p.title = title || "";
+  const ico = p.querySelector(".ico"); ico.textContent = icon; ico.style.color = kind ? css("--" + kind) : css("--text-muted");
+  p.querySelector(".txt").textContent = text;
+}
+function banner(kind, icon, text) {
+  const b = $("#banner");
+  if (!text) { b.classList.remove("show"); return; }
+  b.classList.add("show"); b.style.borderColor = css("--" + kind);
+  const i = b.querySelector(".ico"); i.textContent = icon; i.style.color = css("--" + kind);
+  b.querySelector(".txt").textContent = text;
+}
+function ago(s) { if (s === null || s === undefined) return "—"; if (s < 90) return Math.round(s) + " s"; if (s < 5400) return Math.round(s / 60) + " min"; if (s < 172800) return (s / 3600).toFixed(1) + " h"; return (s / 86400).toFixed(1) + " d"; }
+
+function renderStatus() {
+  const since = S.lastOk ? (Date.now() - S.lastOk) / 1000 : null;
+  $("#updated").textContent = S.lastOk ? fmtS.format(new Date(S.lastOk)) : "—";
+  const stale = S.lastOk && since > 30;
+  if (S.lastErr && !S.lastOk) { setPill("critical", "✕", "API unreachable", S.lastErr); banner("critical", "✕", "Cannot reach the local API (" + S.lastErr + "). Retrying in " + Math.round(backoffMs(S.failures) / 1000) + " s."); return; }
+  if (S.lastErr || stale) {
+    setPill("warning", "▲", "Stale", S.lastErr || "");
+    banner("warning", "▲", "Data may be stale: last successful update " + ago(since) + " ago" + (S.lastErr ? " (" + S.lastErr + ")" : "") + (S.auto ? ". Retrying automatically." : ". Auto-refresh is off."));
+    return;
+  }
+  const h = S.health;
+  if (h && h.ok === false) { setPill("critical", "✕", "Source error", h.error); banner("critical", "✕", "CloudWatch read failed: " + h.error); return; }
+  if (!h || !h.freshness) { setPill(null, "○", "Connecting"); banner(); return; }
+  if (h.freshness === "live") setPill("good", "●", "Live · data " + ago(h.latest_data_age_s) + " old", "latest datapoint " + h.latest_data);
+  else setPill(null, "○", h.latest_data ? "Idle · last data " + ago(h.latest_data_age_s) + " ago" : "Idle · no data in 24 h", "Source healthy; no invocations recently (CloudWatch publishes nothing for idle minutes)");
+  if (S.meta && !S.meta.quotas.tpm) banner("serious", "◆", "No applied TPM/RPM quota matched for this model in Service Quotas; utilization is shown as n/a.");
+  else banner();
+}
+
+// ------------------------------------------------------------------------------------------------ render
+function render() {
+  document.querySelectorAll("#ranges button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.r === S.range)));
+  const [span, res] = RANGES[S.range];
+  $("#rangenote").textContent = "Last " + { "15m": "15 minutes", "1h": "hour", "1d": "24 hours", "1w": "7 days", "1m": "30 days" }[S.range] + " · " + (res / 60) + "-minute buckets · times in New York (ET)";
+  renderStatus();
+  const bs = sortedBuckets(S.map);
+  const win = windowFor(S.range, nowS());
+  document.querySelectorAll(".chart").forEach((c) => c.classList.toggle("loading", S.inflight && S.map.size === 0));
+  renderCards(bs);
+  if (!S.meta) return;
+  const q = S.meta.quotas || {}, qt = q.tpm && q.tpm.value, qr = q.rpm && q.rpm.value, bd = S.meta.burndown_rate;
+  const resTxt = (res / 60) + "-min buckets";
+  const coarse = bs.some((b) => b.granularity_s > 60);
+  const peakNote = coarse ? " · older than 15 days: CloudWatch keeps 5-min data, so peaks are 5-min averages" : "";
+  chart("#c-tpm", bs, win, {
+    sub: "Tokens per minute counted against the quota (input + cache-write + output × " + bd + "), " + resTxt + peakNote,
+    series: [{ key: "tpm_avg", label: "Average TPM", color: "--series-1" }, { key: "tpm_max", label: "Peak TPM", color: "--series-2" }],
+    extra: [["tpm_min", "Minimum TPM", fmtNum], ["tpm_usage_cw_avg", "CloudWatch EstimatedTPMQuotaUsage (avg/min)", fmtNum]],
+    ref: qt ? { value: qt, label: "Applied TPM quota " + fmtNum(qt) } : null, fmt: fmtNum,
+  });
+  chart("#c-rpm", bs, win, {
+    sub: "Invocations per minute, " + resTxt + peakNote,
+    series: [{ key: "rpm_avg", label: "Average RPM", color: "--series-1" }, { key: "rpm_max", label: "Peak RPM", color: "--series-2" }],
+    extra: [["rpm_min", "Minimum RPM", fmtNum]],
+    ref: qr ? { value: qr, label: "Applied RPM quota " + fmtNum(qr) } : null, fmt: fmtNum,
+  });
+  const cwRep = bs.some((b) => b.cache_write_reported);
+  chart("#c-tok", bs, win, {
+    sub: "Average tokens per minute by type" + (cwRep ? "" : " · cache-write not reported by CloudWatch for this model (shown as 0)"),
+    series: [{ key: "input_tokens_pm", label: "Input", color: "--series-1" }, { key: "cache_write_tokens_pm", label: "Cache-write input", color: "--series-2" },
+             { key: "output_tokens_pm", label: "Output", color: "--series-3" }, { key: "output_burndown_pm", label: "Output × burndown (" + bd + ")", color: "--series-4", dash: bd === 1 ? "5 4" : null }],
+    fmt: fmtNum,
+  });
+  chart("#c-util", bs, win, {
+    sub: qt ? "Average usage ÷ applied quota per bucket (peak in tooltip)" : "Applied quota not matched: utilization n/a",
+    series: [{ key: "tpm_util_avg", label: "TPM utilization", color: "--series-1" }, { key: "rpm_util_avg", label: "RPM utilization", color: "--series-2" }],
+    extra: [["tpm_util_max", "Peak TPM utilization", fmtPct], ["rpm_util_max", "Peak RPM utilization", fmtPct]],
+    fmt: fmtPct, pct: true,
+  });
+  chart("#c-err", bs, win, {
+    sub: "Count per " + resTxt.replace(" buckets", " bucket") + " · CloudWatch reports 5xx combined (503 not separated)",
+    series: [{ key: "throttles_429", label: "429 throttles", color: "--series-1" }, { key: "server_errors_5xx", label: "Server errors (5xx)", color: "--series-2" },
+             { key: "client_errors_4xx", label: "Client errors (4xx)", color: "--series-3" }],
+    fmt: fmtNum, integer: true,
+  });
+  renderTable(bs);
+  renderFooter();
+}
+
+function card(label, value, sub) {
+  const d = document.createElement("div"); d.className = "card";
+  const a = document.createElement("div"); a.className = "lbl"; a.textContent = label;
+  const b = document.createElement("div"); b.className = "val"; b.textContent = value;
+  const c = document.createElement("div"); c.className = "sub"; c.textContent = sub || "";
+  d.append(a, b, c); return d;
+}
+function renderCards(bs) {
+  const el = $("#cards"); el.textContent = "";
+  const lt = S.latest, cur = lt && lt.current, q = (S.meta && S.meta.quotas) || {};
+  const qt = q.tpm && q.tpm.value, qr = q.rpm && q.rpm.value;
+  const when = cur ? "minute ending " + fmtT.format(new Date((cur.ts + cur.granularity_s) * 1000)) + (cur.state === "zero" ? " · no traffic" : "") : "no settled minute";
+  const pk = (k) => bs.reduce((m, b) => (b[k] !== undefined && b[k] !== null && b[k] > m ? b[k] : m), -Infinity);
+  const sum = (k) => bs.reduce((s, b) => s + (b[k] || 0), 0);
+  const tpmPk = pk("tpm_util_max"), rpmPk = pk("rpm_util_max");
+  el.append(
+    card("Current TPM quota usage", cur ? fmtNum(cur.tpm_usage) : "—", when),
+    card("Applied TPM quota", qt ? fmtNum(qt) : "n/a", q.tpm ? q.tpm.code + " · " + q.scope : "no quota matched"),
+    card("TPM utilization", cur && qt ? fmtPct(cur.tpm_util) : "n/a", isFinite(tpmPk) ? "peak in window " + fmtPct(tpmPk) : ""),
+    card("Current RPM", cur ? fmtNum(cur.rpm) : "—", when),
+    card("Applied RPM quota", qr ? fmtNum(qr) : "n/a", q.rpm ? q.rpm.code + " · " + q.scope : "no quota matched"),
+    card("RPM utilization", cur && qr ? fmtPct(cur.rpm_util) : "n/a", isFinite(rpmPk) ? "peak in window " + fmtPct(rpmPk) : ""),
+    card("429 throttles", bs.length ? fmtNum(sum("throttles_429")) : "—", "total in window"),
+    card("503 errors", "n/a", bs.length ? "not reported separately · all 5xx in window: " + fmtNum(sum("server_errors_5xx")) : "not reported separately"),
+  );
+  const ld = lt && lt.latest_data;
+  if (ld) el.append(card("Latest data", fmtT.format(new Date((ld.ts + ld.granularity_s) * 1000)), fmtD.format(new Date(ld.ts * 1000)) + " · " + fmtNum(ld.rpm) + " RPM"));
+}
+
+// --- chart ---------------------------------------------------------------------------------------------------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function niceStep(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+function nyOffsetS(ts) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: NY, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ts * 1000));
+  const g = (t) => +parts.find((p) => p.type === t).value;
+  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour") % 24, g("minute")) / 1000) - Math.floor(ts / 60) * 60;
+}
+function xTicks(x0, x1) {
+  const span = x1 - x0;
+  const step = span <= 1200 ? 300 : span <= 4000 ? 600 : span <= 90000 ? 10800 : span <= 700000 ? 86400 : 432000;
+  const off = nyOffsetS(x0);
+  const out = []; let t = Math.ceil((x0 + off) / step) * step - off;
+  for (; t <= x1; t += step) { const o2 = nyOffsetS(t); out.push(t + (off - o2)); }
+  const lab = step >= 86400 ? (t) => fmtD.format(new Date(t * 1000)) : step >= 10800 ? (t) => { const h = fmtT.format(new Date(t * 1000)); return h.startsWith("12:00 AM") ? fmtD.format(new Date(t * 1000)) : h.replace(":00", ""); } : (t) => fmtT.format(new Date(t * 1000));
+  return out.map((t) => [t, lab(t)]);
+}
+
+function chart(sel, bs, win, o) {
+  const box = $(sel); box.querySelector(".sub").textContent = o.sub;
+  const plot = box.querySelector(".plot"); plot.textContent = "";
+  const leg = box.querySelector(".legend"); leg.textContent = "";
+  for (const s of o.series) {
+    const sp = document.createElement("span");
+    const k = el("svg", { width: 16, height: 8 }); el("line", { x1: 0, y1: 4, x2: 16, y2: 4, stroke: css(s.color), "stroke-width": 2, "stroke-dasharray": s.dash || "" }, k);
+    sp.append(k, document.createTextNode(s.label)); leg.appendChild(sp);
+  }
+  const W = Math.max(320, plot.clientWidth || box.clientWidth - 28), H = 210, M = { l: 52, r: 112, t: 10, b: 24 };
+  const iw = W - M.l - M.r, ih = H - M.t - M.b;
+  const x0 = win.start, x1 = win.end;
+  const X = (t) => M.l + ((t - x0) / (x1 - x0)) * iw;
+  let dmax = 0;
+  for (const b of bs) for (const s of o.series) { const v = b[s.key]; if (v !== null && v !== undefined && v > dmax) dmax = v; }
+  for (const b of bs) for (const e of o.extra || []) { const v = b[e[0]]; if (v !== null && v !== undefined && v > dmax && e[0].endsWith("max")) dmax = v; }
+  let refOn = false, refNote = null;
+  if (o.ref) {
+    if (dmax === 0 || o.ref.value <= dmax * 4) refOn = true;
+    else refNote = o.ref.label + " — off scale (" + Math.round(o.ref.value / dmax) + "× the window peak)";
+    const sp = document.createElement("span");
+    const k = el("svg", { width: 16, height: 8 }); el("line", { x1: 0, y1: 4, x2: 16, y2: 4, stroke: css("--ref"), "stroke-width": 1.5, "stroke-dasharray": "2 3" }, k);
+    sp.append(k, document.createTextNode(refNote || o.ref.label)); leg.appendChild(sp);
+  }
+  let top = Math.max(dmax, refOn ? o.ref.value : 0) * 1.05;
+  if (o.integer) top = Math.max(top, 4);
+  if (o.pct && dmax === 0) top = 0.01;
+  const step = niceStep(top / 4), nT = Math.max(1, Math.ceil(top / step)), ymax = nT * step;
+  const Y = (v) => M.t + ih - (v / ymax) * ih;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": box.querySelector("h2").textContent });
+  plot.appendChild(svg);
+  // pending / missing bands (missing data is never drawn as zero)
+  for (const b of bs) if (b.state === "pending" || b.state === "missing") el("rect", { x: X(b.ts), y: M.t, width: Math.max(1, X(b.ts + win.res) - X(b.ts)), height: ih, fill: css("--band") }, svg);
+  // grid + y axis
+  const ga = el("g", { class: "axis" }, svg);
+  for (let i = 0; i <= nT; i++) {
+    const v = step * i, y = Y(v);
+    el("line", { x1: M.l, x2: M.l + iw, y1: y, y2: y, stroke: css("--grid"), "stroke-width": 1 }, ga);
+    const t = el("text", { x: M.l - 8, y: y + 4, "text-anchor": "end" }, ga); t.textContent = o.pct ? +(v * 100).toPrecision(3) + "%" : o.fmt(v);
+  }
+  for (const [t, lab] of xTicks(x0, x1)) {
+    const x = X(t); if (x < M.l + 10 || x > M.l + iw - 10) continue;
+    el("line", { x1: x, x2: x, y1: M.t + ih, y2: M.t + ih + 4, stroke: css("--border") }, ga);
+    const tx = el("text", { x, y: H - 6, "text-anchor": "middle" }, ga); tx.textContent = lab;
+  }
+  el("line", { x1: M.l, x2: M.l + iw, y1: M.t + ih, y2: M.t + ih, stroke: css("--border") }, svg);
+  if (refOn) {
+    el("line", { x1: M.l, x2: M.l + iw, y1: Y(o.ref.value), y2: Y(o.ref.value), stroke: css("--ref"), "stroke-width": 1.5, "stroke-dasharray": "2 3" }, svg);
+    const t = el("text", { x: M.l + iw + 6, y: Y(o.ref.value) + 4, class: "elabel" }, svg); t.textContent = "Quota";
+  }
+  // series: points at bucket centres, gaps where the bucket has no settled minute
+  const ends = [];
+  const mid = (b) => b.ts + win.res / 2;
+  for (const s of o.series) {
+    let d = "", pen = false, last = null, run = 0;
+    const isolated = [];
+    for (let i = 0; i < bs.length; i++) {
+      const v = bs[i][s.key];
+      if (v === null || v === undefined) { if (run === 1 && last) isolated.push(last); pen = false; run = 0; continue; }
+      const x = X(mid(bs[i])), y = Y(v);
+      d += (pen ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); pen = true; run++; last = [x, y, v];
+    }
+    if (run === 1 && last) isolated.push(last);
+    if (d) el("path", { d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dash || "" }, svg);
+    for (const [x, y] of isolated) el("circle", { cx: x, cy: y, r: 3, fill: css(s.color), stroke: css("--surface-1"), "stroke-width": 2 }, svg);
+    if (last) ends.push({ y: last[1], text: s.label.replace(/ \(.*\)$/, "") + " " + o.fmt(last[2]), x: last[0] });
+  }
+  // direct end labels, de-collided
+  // collision: stack downward 13 px apart, then shift the whole stack up if it runs past the baseline
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+  const over = ends.length ? ends[ends.length - 1].y - (M.t + ih) : 0;
+  if (over > 0) for (const e of ends) e.y -= over;
+  if (ends.length <= 4) for (const e of ends) { const t = el("text", { x: M.l + iw + 6, y: e.y + 4, class: "elabel" }, svg); t.textContent = e.text; }
+  if (!bs.length) { const t = el("text", { x: M.l + iw / 2, y: M.t + ih / 2, "text-anchor": "middle", class: "empty" }, svg); t.textContent = S.lastErr ? "No data loaded" : "Loading…"; }
+  else if (!bs.some((b) => b.state === "data")) { const t = el("text", { x: M.l + iw / 2, y: M.t + 16, "text-anchor": "middle", class: "empty" }, svg); t.textContent = "No invocations in this window (zero usage)"; }
+  // hover layer: crosshair snapping to the nearest bucket; same readout on keyboard focus
+  const cross = el("line", { y1: M.t, y2: M.t + ih, stroke: css("--text-muted"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const dots = o.series.map((s) => el("circle", { r: 4, fill: css(s.color), stroke: css("--surface-1"), "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: M.l, y: M.t, width: iw, height: ih, fill: "transparent", tabindex: 0, class: "hit", "aria-label": "Chart readout: use arrow keys" }, svg);
+  const tip = document.createElement("div"); tip.className = "tip"; plot.appendChild(tip);
+  let idx = -1;
+  const show = (i) => {
+    if (!bs.length) return;
+    idx = Math.max(0, Math.min(bs.length - 1, i));
+    const b = bs[idx], cx = X(mid(b));
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    tip.textContent = "";
+    const hd = document.createElement("div"); hd.className = "t";
+    hd.textContent = fmtDT.format(new Date(b.ts * 1000)) + (win.res > 60 ? " + " + win.res / 60 + " min" : "");
+    tip.appendChild(hd);
+    o.series.forEach((s, j) => {
+      const v = b[s.key];
+      if (v === null || v === undefined) dots[j].setAttribute("visibility", "hidden");
+      else { dots[j].setAttribute("cx", cx); dots[j].setAttribute("cy", Y(v)); dots[j].setAttribute("visibility", "visible"); }
+      const r = document.createElement("div"); r.className = "r";
+      const k = el("svg", { width: 14, height: 6 }); el("line", { x1: 0, y1: 3, x2: 14, y2: 3, stroke: css(s.color), "stroke-width": 2, "stroke-dasharray": s.dash || "" }, k);
+      const bv = document.createElement("b"); bv.textContent = o.fmt(v);
+      const sl = document.createElement("span"); sl.textContent = s.label;
+      r.append(k, bv, sl); tip.appendChild(r);
+    });
+    for (const [key, label, f] of o.extra || []) {
+      const r = document.createElement("div"); r.className = "r";
+      const pad = document.createElement("span"); pad.style.width = "14px";
+      const bv = document.createElement("b"); bv.textContent = f(b[key]);
+      const sl = document.createElement("span"); sl.textContent = label;
+      r.append(pad, bv, sl); tip.appendChild(r);
+    }
+    if (refOn) { const r = document.createElement("div"); r.className = "x"; r.textContent = o.ref.label; tip.appendChild(r); }
+    const st = document.createElement("div"); st.className = "x";
+    st.textContent = b.state === "pending" ? "Pending: CloudWatch has not published this period yet (not zero)"
+      : b.state === "missing" ? "Missing: no record for this period (not zero)"
+      : b.state === "zero" ? "Zero usage: no invocations (CloudWatch publishes nothing for idle minutes)"
+      : b.n_data + " of " + (b.n_data + b.n_zero) + " minutes with invocations" + (b.n_pending ? " · " + b.n_pending + " pending" : "") + (b.granularity_s > 60 ? " · 5-min source data" : "");
+    tip.appendChild(st);
+    tip.style.display = "block";
+    const px = (cx / W) * plot.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = (px + 14 + tw > plot.clientWidth ? px - tw - 14 : px + 14) + "px";
+    tip.style.top = "6px";
+  };
+  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); };
+  const nearest = (ev) => {
+    const r = svg.getBoundingClientRect(), x = ((ev.clientX - r.left) / r.width) * W;
+    const t = x0 + ((x - M.l) / iw) * (x1 - x0);
+    let best = 0, bd = Infinity; bs.forEach((b, i) => { const d = Math.abs(mid(b) - t); if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  hit.addEventListener("pointermove", (ev) => show(nearest(ev)));
+  hit.addEventListener("pointerleave", hide);
+  hit.addEventListener("focus", () => show(idx < 0 ? bs.length - 1 : idx));
+  hit.addEventListener("blur", hide);
+  hit.addEventListener("keydown", (ev) => { if (ev.key === "ArrowLeft") { show(idx - 1); ev.preventDefault(); } if (ev.key === "ArrowRight") { show(idx + 1); ev.preventDefault(); } });
+}
+
+function renderTable(bs) {
+  const cols = [["Time (ET)", (b) => fmtDT.format(new Date(b.ts * 1000))], ["State", (b) => b.state], ["TPM avg", (b) => fmtNum(b.tpm_avg)], ["TPM peak", (b) => fmtNum(b.tpm_max)], ["TPM min", (b) => fmtNum(b.tpm_min)],
+    ["RPM avg", (b) => fmtNum(b.rpm_avg)], ["RPM peak", (b) => fmtNum(b.rpm_max)], ["RPM min", (b) => fmtNum(b.rpm_min)], ["TPM util", (b) => fmtPct(b.tpm_util_avg)], ["RPM util", (b) => fmtPct(b.rpm_util_avg)],
+    ["Input/min", (b) => fmtNum(b.input_tokens_pm)], ["Cache-write/min", (b) => fmtNum(b.cache_write_tokens_pm)], ["Output/min", (b) => fmtNum(b.output_tokens_pm)], ["Output×bd/min", (b) => fmtNum(b.output_burndown_pm)],
+    ["429", (b) => fmtNum(b.throttles_429)], ["5xx", (b) => fmtNum(b.server_errors_5xx)], ["4xx", (b) => fmtNum(b.client_errors_4xx)]];
+  const th = $("#tbl thead"), tb = $("#tbl tbody"); th.textContent = ""; tb.textContent = "";
+  const hr = document.createElement("tr"); for (const [h] of cols) { const c = document.createElement("th"); c.textContent = h; hr.appendChild(c); } th.appendChild(hr);
+  if (!$("#tbl").open) return;
+  for (const b of [...bs].reverse()) { const tr = document.createElement("tr"); for (const [, f] of cols) { const c = document.createElement("td"); c.textContent = f(b); tr.appendChild(c); } tb.appendChild(tr); }
+}
+document.addEventListener("toggle", (e) => { if (e.target && e.target.id === "tbl") renderTable(sortedBuckets(S.map)); }, true);
+
+function renderFooter() {
+  const f = $("#foot"), m = S.meta; if (!m) return;
+  const q = m.quotas || {};
+  const lines = [
+    "Source: " + m.source + ", read-only via the local API (credentials stay on the server). Region " + m.region + ", model " + m.model + ".",
+    "TPM quota usage = InputTokenCount + CacheWriteInputTokenCount + OutputTokenCount × burndown (" + m.burndown_rate + ", " + m.burndown_source + "). This is consumption after completion, not the reservation held in flight and not the limit.",
+    "Applied quotas (Service Quotas): " + (q.tpm ? q.tpm.name + " = " + fmtNum(q.tpm.value) : "TPM not matched") + "; " + (q.rpm ? q.rpm.name + " = " + fmtNum(q.rpm.value) : "RPM not matched") + ".",
+    "Aggregated buckets keep the average, peak and minimum of the one-minute rates; error counts are summed. Grey bands are pending or missing periods, never zero. Minutes older than 15 days come from CloudWatch's 5-minute data.",
+  ];
+  f.textContent = ""; for (const l of lines) { const p = document.createElement("div"); p.textContent = l; f.appendChild(p); }
+}
+
+init();
+})();
+</script>
+</body>
+</html>
