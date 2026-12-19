@@ -64,6 +64,7 @@ def session_table(rows: list[dict], events: dict[int, list[dict]], *, n_boot: in
         ev = events[r["index"]]
         rec = {k: r[k] for k in ("index", "block", "slot", "workload", "level", "condition", "probe_first", "start_ts")}
         rec["other_invocations"] = (r.get("isolation") or {}).get("other_invocations", 0) or 0
+        rec["rescheduled"] = bool(r.get("rescheduled"))                         # amendment A4
         for key in ("ttft_ms", "tpot_ms", "e2e_ms"):
             for ph in ("measure", "probe"):
                 x = _ok(ev, ph, key)
@@ -285,7 +286,8 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict, *, n_boo
     out = {"sessions": {"scheduled": len(rows), "completed": len(tab),
                         "missed": sum(r["status"] == "missed" for r in rows), "aborted": sum(r["status"] == "aborted" for r in rows),
                         "crashed": sum(r["status"] == "crashed" for r in rows),
-                        "with_other_traffic": sum(1 for t in tab if t["other_invocations"] > 0)}}
+                        "with_other_traffic": sum(1 for t in tab if t["other_invocations"] > 0),
+                        "rescheduled_completed": sum(1 for t in tab if t.get("rescheduled"))}}
     if len(tab) < 24:
         out["note"] = "fewer than 24 completed sessions: analyses not run"
         return out
@@ -360,6 +362,16 @@ def analyze(rows: list[dict], events: dict[int, list[dict]], cfg: dict, *, n_boo
     clean = [t for t in tab if t["other_invocations"] == 0]
     out["sensitivity_excluding_other_traffic"] = {"n_sessions": len(clean),
                                                   "tau_ttft_pct": {c: _pct(v) for c, v in taus(clean, yk, vk).items()}}
+    if any(t.get("rescheduled") for t in tab):                                 # amendment A4: on-schedule sessions only
+        on = [t for t in tab if not t.get("rescheduled")]
+        bl = sorted({t["block"] for t in on})
+        a4 = block_boot(on, lambda b: np.array([taus(on, yk, vk, b)[f"{w}-heavy"] - taus(on, yk, vk, b)[f"{w}-light"]
+                                                for w in WORKLOADS]), n=n_boot)
+        out["sensitivity_on_schedule_only"] = {
+            "n_sessions": len(on), "blocks": bl, "tau_ttft_pct": {c: _pct(v) for c, v in taus(on, yk, vk).items()},
+            "RQ1_amplification_log": {w: {"est": float(a4["est"][i]),
+                                          "ci95": [float(a4["ci95"][0][i]), float(a4["ci95"][1][i])] if a4["ci95"] else None}
+                                      for i, w in enumerate(WORKLOADS)}}
     if e2e_p95_ms:                                                              # amendment A1: steady part only
         st = session_table(rows, steady_events(rows, events, cfg, e2e_p95_ms))
         a2 = block_boot(st, lambda b: np.array([taus(st, yk, vk, b)[f"{w}-heavy"] - taus(st, yk, vk, b)[f"{w}-light"]
@@ -388,7 +400,10 @@ def holm(pvals: list[float], labels: list[str], alpha: float = 0.05) -> dict:
 def load_run(run: Path) -> tuple[list[dict], dict[int, list[dict]], dict]:
     from p31.runner import _jsonl
 
-    rows = _jsonl(run / "sessions.jsonl")
+    last: dict[int, dict] = {}
+    for r in _jsonl(run / "sessions.jsonl"):                                  # latest record per session (A4 reruns
+        last[r["index"]] = r                                                    # supersede the blocked/missed record)
+    rows = [last[i] for i in sorted(last)]
     iso = {r["index"]: r for r in _jsonl(run / "isolation.jsonl")}
     ev = {}
     for r in rows:

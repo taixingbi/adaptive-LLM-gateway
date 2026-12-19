@@ -215,6 +215,34 @@ def test_slot_plan_marks_missed_and_never_shifts():
     assert len(R.slot_plan(t0, CFG, des, {}, t0)) == 72
 
 
+def test_a4_reschedule_runs_each_session_once_in_start_order(tmp_path):
+    des = D.freeze_design(CFG, {w: quota_ceiling(CFG, w)["rps"] * 0.3 for w in WORKLOADS})
+    t0 = 1_000_000.0
+    late = t0 + 10 * 86400.0
+    rs = {58: late + 86400 - 4 * 3600 + 1200, 59: late + 86400 - 4 * 3600 + 2400}       # evening, after block 6
+    rs.update({i: late + (i - 60) * 1200.0 for i in range(60, 72)})                      # block 6 first
+    (tmp_path / "reschedule.json").write_text(json.dumps({"start_ts": {str(k): v for k, v in rs.items()}}))
+    assert R.load_reschedule(tmp_path) == rs and R.load_reschedule(tmp_path / "none") == {}
+    rows = [{"index": i, "status": "completed"} for i in range(58)] + [{"index": 58, "status": "blocked"}]
+    done = R.done_status(rows, rs)
+    assert 58 not in done and len(done) == 58                                            # s0..s57 done, s58 pending
+    plan = R.slot_plan(t0, CFG, des, done, late - 60, rs)
+    assert [p[0] for p in plan] == list(range(60, 72)) + [58, 59]                         # sorted by start time
+    assert all(a == "run" for *_, a in plan)
+    # a rescheduled run is attempted once: its own record (any status) removes it from the plan
+    rows += [{"index": 60, "status": "blocked", "rescheduled": True}, {"index": 58, "status": "completed", "rescheduled": True}]
+    plan2 = R.slot_plan(t0, CFG, des, R.done_status(rows, rs), late + 7200, rs)
+    assert 60 not in [p[0] for p in plan2] and 58 not in [p[0] for p in plan2]
+
+
+def test_load_run_keeps_latest_record_per_session(tmp_path):
+    (tmp_path / "sessions.jsonl").write_text(
+        json.dumps({"index": 3, "status": "blocked"}) + "\n" + json.dumps({"index": 1, "status": "missed"}) + "\n"
+        + json.dumps({"index": 3, "status": "completed", "rescheduled": True}) + "\n")
+    rows, ev, _ = A.load_run(tmp_path)
+    assert [(r["index"], r["status"], r.get("rescheduled")) for r in rows] == [(1, "missed", None), (3, "completed", True)]
+
+
 def test_other_traffic_and_heartbeat(tmp_path):
     ts = "2026-12-07T15:00:00+00:00"
     cw = [{"label": "account_Invocations", "ts": ts, "value": 50.0}, {"label": "profile_Invocations", "ts": ts, "value": 30.0},

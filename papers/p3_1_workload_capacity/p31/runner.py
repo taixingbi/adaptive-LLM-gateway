@@ -109,8 +109,10 @@ def a0_interpolate(hist: list[dict], target: float) -> int | None:
     return max(1, round(p0 + (target - o0) * (p1 - p0) / (o1 - o0)))
 
 
-def slot_plan(first_start: float, cfg: dict, design: dict, done: dict[int, str], now: float) -> list[tuple[int, float, str]]:
-    """[(session index, start, run|missed)] for sessions not yet recorded. Never shifts a session."""
+def slot_plan(first_start: float, cfg: dict, design: dict, done: dict[int, str], now: float,
+              reschedule: dict[int, float] | None = None) -> list[tuple[int, float, str]]:
+    """[(session index, start, run|missed)] for sessions not yet recorded, in start order. Never shifts a session,
+    except those listed in an owner-approved reschedule (amendment A4), which start at their rescheduled time."""
     c = cfg["campaign"]
     out = []
     n = len(design["schedule"]) // c["blocks"]
@@ -119,8 +121,22 @@ def slot_plan(first_start: float, cfg: dict, design: dict, done: dict[int, str],
         if i in done:
             continue
         S = first_start + design["block_starts_s"][s["block"]] + (i % n) * c["slot_s"]
+        if reschedule and i in reschedule:
+            S = float(reschedule[i])
         out.append((i, S, "missed" if now > S + c["late_start_tolerance_s"] else "run"))
-    return out
+    return sorted(out, key=lambda x: x[1])
+
+
+def load_reschedule(d: Path) -> dict[int, float]:
+    """Amendment A4: {session index: new start ts} from reschedule.json (absent = original schedule)."""
+    p = d / "reschedule.json"
+    return {int(k): float(v) for k, v in json.loads(p.read_text())["start_ts"].items()} if p.exists() else {}
+
+
+def done_status(rows: list[dict], reschedule: dict[int, float]) -> dict[int, str]:
+    """Latest status per session. For a rescheduled session only records of its rescheduled run count, so the
+    original blocked/missed record does not hide it and a rescheduled run is attempted exactly once."""
+    return {r["index"]: r["status"] for r in rows if not (r["index"] in reschedule and not r.get("rescheduled"))}
 
 
 def unit_worst(cfg: dict, rows: list[dict]) -> dict:
@@ -409,12 +425,13 @@ def campaign(cfg: dict) -> dict:  # pragma: no cover - AWS
     aborted_run = 0
     with Heartbeat(d / "heartbeat.json", cfg["safety"]["heartbeat_s"]) as hb:
         while True:
-            done = {r["index"]: r["status"] for r in _jsonl(d / "sessions.jsonl")}
-            plan = slot_plan(camp["first_start_ts"], ecfg, des, done, time.time())
+            resched = load_reschedule(d)
+            done = done_status(_jsonl(d / "sessions.jsonl"), resched)
+            plan = slot_plan(camp["first_start_ts"], ecfg, des, done, time.time(), resched)
             if not plan:
                 break
             i, S, action = plan[0]
-            sess = des["schedule"][i]
+            sess = {**des["schedule"][i], **({"rescheduled": True} if i in resched else {})}
             if action == "missed":
                 _append(d / "sessions.jsonl", {"index": i, **sess, "start_ts": S, "status": "missed",
                                                 "recorded_utc": datetime.now(timezone.utc).isoformat()})

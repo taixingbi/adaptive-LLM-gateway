@@ -1,0 +1,30 @@
+Shutdown scheduled for Wed 2026-12-16 20:39:07 UTC, use 'shutdown -c' to cancel.
+27 passed, 1 deselected in 29.69s
+{
+ "utc": "2026-12-14T16:39:38.701207+00:00",
+ "arn": "arn:aws:sts::751605536513:assumed-role/slc-capacity-ec2-client/i-0e155e8538d1ef914",
+ "applied_quotas": {
+  "tpm": 8000000.0,
+  "rpm": 4000.0,
+  "model_tokens_per_day": 5760000000.0,
+  "cross_model_tokens_per_day": 150000000.0
+ },
+ "account_tokens_last_24h": 2892018.0,
+ "guard_tokens": 130000000,
+ "other_models_active_3h": [],
+ "calibration_day_fits_now": {
+  "W1,W2": true,
+  "W3,W4": true
+ },
+ "clock": "Reference ID    : A9FEA97B (169.254.169.123)\nStratum         : 4\nRef time (UTC)  : Mon Dec 14 16:39:35 2026\nSystem time     : 0.000000229 seconds slow of NTP time\nLast offset     : +0.000190537 seconds\nRMS offset      : 0.000370781 seconds\nFrequency       : 4.390 ppm fast\nResidual freq   : +0.023 ppm\nSkew            : 2.288 ppm\nRoot delay      : 0.000367374 seconds\nRoot dispersion : 0.000202633 se",
+ "checks": {
+  "account": true,
+  "role": true,
+  "region": true,
+  "quotas_match": true,
+  "no_other_bedrock_models_3h": true,
+  "clock_synced": true,
+  "cpu_count": true
+ },
+ "ok": true
+}

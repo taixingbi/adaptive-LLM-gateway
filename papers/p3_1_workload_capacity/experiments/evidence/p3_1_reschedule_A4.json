@@ -1,0 +1,39 @@
+{
+ "amendment": "A4",
+ "approved_by": "owner (AskUserQuestion, 2026-12-18)",
+ "created_utc": "2026-12-19T03:53:46.763748+00:00",
+ "reason": "campaign stopped 2026-12-16T04:17Z by the cost-cap guard (ledger over-counted EC2 as wall-clock since 2026-12-08); owner approved re-running the 14 unrun sessions at their original New York clock times",
+ "rule": "same session index, condition, block label and New York time of day as originally scheduled; date moved to Mon 2026-12-21",
+ "start_ts": {
+  "60": 1797843600.0,
+  "61": 1797844800.0,
+  "62": 1797846000.0,
+  "63": 1797847200.0,
+  "64": 1797848400.0,
+  "65": 1797849600.0,
+  "66": 1797850800.0,
+  "67": 1797852000.0,
+  "68": 1797853200.0,
+  "69": 1797854400.0,
+  "70": 1797855600.0,
+  "71": 1797856800.0,
+  "58": 1797913200.0,
+  "59": 1797914400.0
+ },
+ "start_local": {
+  "60": "Mon 2026-12-21 04:00 EST",
+  "61": "Mon 2026-12-21 04:20 EST",
+  "62": "Mon 2026-12-21 04:40 EST",
+  "63": "Mon 2026-12-21 05:00 EST",
+  "64": "Mon 2026-12-21 05:20 EST",
+  "65": "Mon 2026-12-21 05:40 EST",
+  "66": "Mon 2026-12-21 06:00 EST",
+  "67": "Mon 2026-12-21 06:20 EST",
+  "68": "Mon 2026-12-21 06:40 EST",
+  "69": "Mon 2026-12-21 07:00 EST",
+  "70": "Mon 2026-12-21 07:20 EST",
+  "71": "Mon 2026-12-21 07:40 EST",
+  "58": "Mon 2026-12-21 23:20 EST",
+  "59": "Mon 2026-12-21 23:40 EST"
+ }
+}
