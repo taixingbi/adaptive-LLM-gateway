@@ -51,6 +51,11 @@ assert.ok([...m.values()].every((b) => b.ts >= win2.start));
 assert.deepStrictEqual(L.sortedBuckets(m).map((b) => b.ts), [...m.values()].map((b) => b.ts).sort((a, b) => a - b));
 // backoff: 10 s normal, doubling to 60 s on failures
 assert.deepStrictEqual([0, 1, 2, 3, 4, 9].map(L.backoffMs), [10000, 10000, 20000, 40000, 60000, 60000]);
+// hidden tab polls at most once a minute; a server Retry-After is honoured
+assert.strictEqual(L.pollDelayMs(0, false, 0), 10000);
+assert.strictEqual(L.pollDelayMs(0, true, 0), 60000);
+assert.strictEqual(L.pollDelayMs(1, false, 30), 30000);
+assert.strictEqual(L.pollDelayMs(4, true, 0), 60000);
 // all five ranges
 assert.deepStrictEqual(Object.fromEntries(Object.entries(L.RANGES).map(([k, v]) => [k, v[1]])), { "15m": 60, "1h": 60, "1d": 300, "1w": 1800, "1m": 3600 });
 // formatting distinguishes zero from missing
@@ -62,7 +67,7 @@ console.log("ok");
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_client_logic_in_node(tmp_path):
-    logic = re.search(r"<script>\s*\"use strict\";\s*// -+ pure helpers.*?</script>", HTML, re.S).group(0)
+    logic = re.search(r"<script>\s*\"use strict\";\s*// =+\s*// Section 1 - pure helpers.*?</script>", HTML, re.S).group(0)
     (tmp_path / "logic.js").write_text(logic.replace("<script>", "").replace("</script>", ""))
     (tmp_path / "t.js").write_text(NODE_TEST)
     out = subprocess.run(["node", str(tmp_path / "t.js"), str(tmp_path / "logic.js")], capture_output=True, text=True)

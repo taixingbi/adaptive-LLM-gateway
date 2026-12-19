@@ -13,9 +13,12 @@ GET /api/health       ?model=&region=   source connectivity, identity check, dat
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import math
 import os
+import re
 import sys
 import time
 import traceback
@@ -26,7 +29,7 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cloudwatch_reader import CloudWatchReader, SourceError  # noqa: E402
-from metrics import RANGES, SETTLE_S, aggregate, burndown_rate, minute_dict  # noqa: E402
+from metrics import RANGES, SETTLE_S, aggregate, burndown_rate, minute_dict, summary  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ACCOUNT = "751605536513"
@@ -126,15 +129,33 @@ class Api:
         end = int(math.ceil(end))
         if (end - start) / res > MAX_BUCKETS:
             raise BadRequest("too many buckets for this resolution")
+        # optional whole-window summary (the browser polls incrementally but the cards describe the whole window)
+        ws = q.get("window_start")
+        wstart = None
+        if ws not in (None, ""):
+            wstart = int(_ts(ws, start))
+            wstart -= wstart % res                                    # aligned like start
+            if not wstart <= start or end - wstart > MAX_RANGE_S:
+                raise BadRequest("window_start must be <= start and within 31 days of end")
         bd, why = burndown_rate(model)
         quotas = self.r.quotas(region, model)
-        mins = self.r.minutes(region, model, start, end)
+        mins = self.r.minutes(region, model, wstart if wstart is not None else start, end)
         out = {"model": model, "region": region, "start": iso(start), "end": iso(end), "start_ts": start, "end_ts": end,
                "resolution_s": res, "burndown_rate": bd, "burndown_source": why, "quotas": quotas,
                "buckets": aggregate(mins, res, bd, quotas, start, end), "server_now": iso(now), "server_now_ts": now,
                "source": "cloudwatch AWS/Bedrock (ModelId dimension, account-wide)",
-               "notes": {"settle_s": SETTLE_S, "server_errors": "InvocationServerErrors (5xx incl. 503; not split by code)",
-                         "tpm": "quota consumption = input + cache-write + output x burndown; not reservation, not the limit"}}
+               "notes": {"settle_s": SETTLE_S, "server_errors": "InvocationServerErrors: all 5xx combined (503 not separable)",
+                         "throttles": "InvocationThrottles (429); not counted in Invocations or the error metrics",
+                         "tpm": "quota consumption = input + cache-write + output x burndown; not the in-flight reservation "
+                                "(input + max_tokens) that drives throttling, and not the limit"}}
+        if wstart is not None:
+            out["summary"] = summary(mins, bd, quotas, wstart, end)
+            try:
+                out["account_errors"] = self.r.account_errors(region, wstart, end)
+            except SourceError as exc:
+                out["account_errors"] = {"error": str(exc)}
+            out["quota_history"] = {k: self.r.quota_history(region, v["code"]) for k, v in quotas.items()
+                                    if k in ("tpm", "rpm") and v}
         if q.get("raw") == "1":
             out["minutes"] = [minute_dict(m, bd, quotas) for m in mins]
         return out
@@ -166,13 +187,26 @@ class Api:
                             "freshness": "live" if age is not None and age <= SETTLE_S + 60 else "idle"})
             except SourceError as exc:
                 out.update({"ok": False, "error": str(exc), "freshness": "error"})
+        st = self.r.status() if hasattr(self.r, "status") else {}
+        out["last_source_error"] = st.get("last_error")
+        out["calls"] = st.get("calls")
         out["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return out
+
+
+def csp_for(html: str) -> str:
+    """Hash-based CSP: only the exact inline <script>/<style> blocks of dashboard.html may run (no 'unsafe-inline')."""
+    h = lambda body: "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"  # noqa: E731
+    scripts = " ".join(h(b) for b in re.findall(r"<script>(.*?)</script>", html, re.S))
+    styles = " ".join(h(b) for b in re.findall(r"<style>(.*?)</style>", html, re.S))
+    return (f"default-src 'none'; script-src {scripts}; style-src {styles}; connect-src 'self'; img-src data:; "
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 def make_handler(api: Api, port: int):
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     html_path = HERE / "dashboard.html"
+    api_csp = "default-src 'none'; frame-ancestors 'none'"
 
     class H(BaseHTTPRequestHandler):
         server_version = "bedrock-observability"
@@ -180,19 +214,22 @@ def make_handler(api: Api, port: int):
         def log_message(self, fmt, *args):  # quieter: one line per API call
             sys.stderr.write("%s %s\n" % (datetime.now().strftime("%H:%M:%S"), fmt % args))
 
-        def _send(self, code: int, body: bytes, ctype: str) -> None:
+        def _send(self, code: int, body: bytes, ctype: str, csp: str = api_csp, extra: dict | None = None) -> None:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy",
-                             "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", csp)
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
 
-        def _json(self, code: int, obj) -> None:
-            self._send(code, json.dumps(_clean(obj), default=str).encode(), "application/json")
+        def _json(self, code: int, obj, extra: dict | None = None) -> None:
+            self._send(code, json.dumps(_clean(obj), default=str).encode(), "application/json", extra=extra)
 
         def do_GET(self):  # noqa: N802
             if self.headers.get("Host") not in allowed_hosts:          # DNS-rebinding guard
@@ -202,14 +239,18 @@ def make_handler(api: Api, port: int):
             routes = {"/api/models": api.models, "/api/metrics": api.metrics, "/api/latest": api.latest, "/api/health": api.health}
             try:
                 if u.path in ("/", "/dashboard.html"):
-                    return self._send(200, html_path.read_bytes(), "text/html; charset=utf-8")
+                    html = html_path.read_text()
+                    return self._send(200, html.encode(), "text/html; charset=utf-8", csp=csp_for(html))
                 if u.path in routes:
                     return self._json(200, routes[u.path](q))
                 return self._json(404, {"error": "not found"})
             except BadRequest as exc:
                 return self._json(400, {"error": str(exc)})
             except SourceError as exc:
-                return self._json(502, {"error": f"metrics source unavailable: {exc}"})
+                kind = getattr(exc, "kind", "source")
+                if kind == "throttled":                                  # tell the browser to back off
+                    return self._json(503, {"error": f"metrics source throttled: {exc}", "kind": kind}, {"Retry-After": "30"})
+                return self._json(502, {"error": f"metrics source unavailable: {exc}", "kind": kind})
             except Exception as exc:  # noqa: BLE001
                 traceback.print_exc()
                 return self._json(500, {"error": f"internal error: {type(exc).__name__}"})
@@ -231,6 +272,7 @@ def main(argv=None) -> int:
     if ":root" in ident["arn"]:
         print("refusing to start: root credentials", file=sys.stderr)
         return 2
+    reader.warm(REGIONS[0])
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Api(reader), a.port))
     print(f"Bedrock observability on http://localhost:{a.port}  (identity {ident['arn']})", flush=True)
     try:

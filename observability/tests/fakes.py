@@ -20,20 +20,29 @@ class _Pager:
 class FakeCloudWatch:
     """data: {(model, metric): {ts: value}}; returns at most `page` datapoints per call (NextToken pagination)."""
 
-    def __init__(self, data, page=50, models=(MODEL, CLAUDE), active=(MODEL,), fail=False):
+    def __init__(self, data, page=50, models=(MODEL, CLAUDE), active=(MODEL,), fail=False, status=None, error_code=None, delay=0.0):
         self.data, self.page, self.models, self.active, self.fail = data, page, models, active, fail
+        self.status, self.error_code, self.delay = status, error_code, delay   # status: per-result StatusCode override
         self.requests = []
+        self._lock = __import__("threading").Lock()
 
     def get_metric_data(self, MetricDataQueries, StartTime, EndTime, ScanBy=None, NextToken=None):
         if self.fail:
             raise ConnectionError("synthetic network failure")
+        if self.error_code:
+            from botocore.exceptions import ClientError
+            raise ClientError({"Error": {"Code": self.error_code, "Message": "synthetic"}}, "GetMetricData")
+        if self.delay:
+            __import__("time").sleep(self.delay)
         s, e = int(StartTime.timestamp()), int(EndTime.timestamp())
         if NextToken is None:
-            self.requests.append((s, e, MetricDataQueries[0]["MetricStat"]["Period"]))
+            with self._lock:
+                self.requests.append((s, e, MetricDataQueries[0]["MetricStat"]["Period"]))
         flat = []
         for q in MetricDataQueries:
             ms = q["MetricStat"]
-            model = ms["Metric"]["Dimensions"][0]["Value"]
+            dims = ms["Metric"].get("Dimensions") or []
+            model = dims[0]["Value"] if dims else "__account__"
             p = ms["Period"]
             pts = {}
             for ts, v in self.data.get((model, ms["Metric"]["MetricName"]), {}).items():
@@ -45,9 +54,14 @@ class FakeCloudWatch:
         chunk = flat[off:off + self.page]
         res = {}
         for label, ts, v in chunk:
-            r = res.setdefault(label, {"Label": label, "Timestamps": [], "Values": []})
+            r = res.setdefault(label, {"Label": label, "Timestamps": [], "Values": [], "StatusCode": "Complete"})
             r["Timestamps"].append(datetime.fromtimestamp(ts, timezone.utc))
             r["Values"].append(v)
+        for q in MetricDataQueries:                                   # results exist even without datapoints
+            res.setdefault(q["Label"], {"Label": q["Label"], "Timestamps": [], "Values": [], "StatusCode": "Complete"})
+        if self.status:
+            for r in res.values():
+                r["StatusCode"] = self.status
         out = {"MetricDataResults": list(res.values())}
         if off + self.page < len(flat):
             out["NextToken"] = str(off + self.page)
@@ -78,9 +92,17 @@ class FakeQuotas:
         {"QuotaCode": "L-RPMS46", "QuotaName": "Cross-region model inference requests per minute for Anthropic Claude Sonnet 4.6", "Value": 10000.0},
     ]
 
+    HISTORY = {"L-DC7FF66C": [{"Status": "APPROVED", "DesiredValue": 8000000.0,
+                               "Created": datetime(2026, 11, 1, tzinfo=timezone.utc), "LastUpdated": datetime(2026, 11, 2, tzinfo=timezone.utc)}]}
+
     def get_paginator(self, name):
         rows = self.ROWS
-        return _Pager(lambda **kw: [{"Quotas": rows[:3]}, {"Quotas": rows[3:]}])
+        if name == "list_requested_service_quota_change_history_by_quota":
+            return _Pager(lambda **kw: [{"RequestedQuotas": self.HISTORY.get(kw["QuotaCode"], [])}])
+        def pages(**kw):
+            assert kw.get("PaginationConfig", {}).get("PageSize") == 100          # large pages (cold-start latency)
+            return [{"Quotas": rows[:3]}, {"Quotas": rows[3:]}]
+        return _Pager(pages)
 
 
 class FakeBedrock:
@@ -92,18 +114,25 @@ class FakeBedrock:
 
 
 class FakeSTS:
-    def __init__(self, account="751605536513"):
-        self.account = account
+    def __init__(self, account="751605536513", arn=None):
+        self.account, self.arn, self.error_code = account, arn, None
 
     def get_caller_identity(self):
-        return {"Account": self.account, "Arn": f"arn:aws:sts::{self.account}:assumed-role/ResearchAdmin/test"}
+        if self.error_code:
+            from botocore.exceptions import ClientError
+            raise ClientError({"Error": {"Code": self.error_code, "Message": "synthetic"}}, "GetCallerIdentity")
+        return {"Account": self.account, "Arn": self.arn or f"arn:aws:sts::{self.account}:assumed-role/ResearchAdmin/test"}
+
+
+REQUESTED_SERVICES: list[str] = []        # every client the reader asked for (inference must never appear)
 
 
 class FakeSession:
-    def __init__(self, cw, account="751605536513"):
-        self.c = {"cloudwatch": cw, "service-quotas": FakeQuotas(), "bedrock": FakeBedrock(), "sts": FakeSTS(account)}
+    def __init__(self, cw, account="751605536513", sts=None):
+        self.c = {"cloudwatch": cw, "service-quotas": FakeQuotas(), "bedrock": FakeBedrock(), "sts": sts or FakeSTS(account)}
 
     def client(self, svc):
+        REQUESTED_SERVICES.append(svc)
         return self.c[svc]
 
 

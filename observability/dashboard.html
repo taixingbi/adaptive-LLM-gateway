@@ -145,7 +145,10 @@ footer code { font-size: 11.5px; }
 
 <script>
 "use strict";
-// ---------------------------------------------------------------------------------------------- pure helpers (node-tested)
+// ================================================================================================================
+// Section 1 - pure helpers (no DOM; unit-tested in node): time windows, incremental fetch, merge/dedupe, backoff,
+// number formatting. Metric math lives in the Python backend (metrics.py); the page only presents API values.
+// ================================================================================================================
 const RANGES = { "15m": [900, 60], "1h": [3600, 60], "1d": [86400, 300], "1w": [604800, 1800], "1m": [2592000, 3600] };
 const LOOKBACK_S = 900;            // re-request the last 15 min each poll: late CloudWatch corrections replace earlier values
 
@@ -183,6 +186,16 @@ function sortedBuckets(map) { return [...map.values()].sort((a, b) => a.ts - b.t
 
 function backoffMs(failures) { return failures <= 0 ? 10000 : Math.min(60000, 10000 * Math.pow(2, failures - 1)); }
 
+// Next poll delay: 10 s while visible; 60 s while the tab is hidden (CloudWatch publishes 1-min data, so a hidden tab
+// gains nothing from faster polling); exponential backoff after failures; never sooner than a server Retry-After.
+const HIDDEN_POLL_MS = 60000;
+function pollDelayMs(failures, hidden, retryAfterS) {
+  let d = backoffMs(failures);
+  if (hidden) d = Math.max(d, HIDDEN_POLL_MS);
+  if (retryAfterS > 0) d = Math.max(d, retryAfterS * 1000);
+  return d;
+}
+
 function fmtNum(v) {
   if (v === null || v === undefined || !isFinite(v)) return "—";
   const a = Math.abs(v);
@@ -203,7 +216,7 @@ function fmtPct(f) {
   return Math.round(p) + "%";
 }
 
-if (typeof module !== "undefined") { module.exports = { RANGES, LOOKBACK_S, bucketKey, windowFor, incrementalStart, mergeBuckets, sortedBuckets, backoffMs, fmtNum, fmtPct }; }
+if (typeof module !== "undefined") { module.exports = { RANGES, LOOKBACK_S, bucketKey, windowFor, incrementalStart, mergeBuckets, sortedBuckets, backoffMs, pollDelayMs, HIDDEN_POLL_MS, fmtNum, fmtPct }; }
 </script>
 
 <script>
@@ -222,9 +235,12 @@ const css = (n) => getComputedStyle(document.body).getPropertyValue(n).trim();
 const S = {
   region: null, model: null, range: "1h", auto: true, map: new Map(), meta: null, latest: null, health: null,
   inflight: false, ctrl: null, gen: 0, failures: 0, lastOk: 0, lastErr: null, timer: null, polls: 0, skew: 0, catalog: null,
+  retryAfter: 0, hover: {},                       // hover: chart id -> bucket ts under the pointer (survives refresh)
 };
 
-// ------------------------------------------------------------------------------------------------ persistence
+// ================================================================================================================
+// Section 2 - state, persistence (localStorage + URL hash) and the API client
+// ================================================================================================================
 function save() { try { localStorage.setItem("bedrock-obs", JSON.stringify({ region: S.region, model: S.model, range: S.range, auto: S.auto })); } catch (e) {} }
 function load() { try { return JSON.parse(localStorage.getItem("bedrock-obs") || "{}"); } catch (e) { return {}; } }
 
@@ -235,7 +251,11 @@ async function getJSON(path, params, signal) {
   const r = await fetch(u, { signal, cache: "no-store" });
   let body = null;
   try { body = await r.json(); } catch (e) { /* non-JSON */ }
-  if (!r.ok) throw new Error((body && body.error) || ("HTTP " + r.status));
+  if (!r.ok) {
+    const err = new Error((body && body.error) || ("HTTP " + r.status));
+    err.retryAfter = +(r.headers.get("Retry-After") || 0);
+    throw err;
+  }
   return body;
 }
 
@@ -253,7 +273,7 @@ async function poll(full) {
     const start = full ? win.start : incrementalStart(S.map, win);
     const p = { model: S.model, region: S.region, resolution: win.res };
     const [m, lt] = await Promise.all([
-      getJSON("/api/metrics", { ...p, start: Math.floor(start), end: Math.floor(win.end) }, ctrl.signal),
+      getJSON("/api/metrics", { ...p, start: Math.floor(start), end: Math.floor(win.end), window_start: win.start }, ctrl.signal),
       getJSON("/api/latest", { model: S.model, region: S.region }, ctrl.signal),
     ]);
     if (gen !== S.gen) return;                           // selection changed meanwhile: drop the stale response
@@ -264,10 +284,10 @@ async function poll(full) {
     if (S.polls % 3 === 0 || !S.health) {
       try { S.health = await getJSON("/api/health", { model: S.model, region: S.region }, ctrl.signal); } catch (e) { S.health = { ok: false, error: e.message, freshness: "error" }; }
     }
-    S.polls++; S.failures = 0; S.lastOk = Date.now(); S.lastErr = null;
+    S.polls++; S.failures = 0; S.lastOk = Date.now(); S.lastErr = null; S.retryAfter = 0;
   } catch (e) {
     if (gen !== S.gen) return;
-    S.failures++; S.lastErr = e.name === "AbortError" ? "request timed out" : e.message;
+    S.failures++; S.lastErr = e.name === "AbortError" ? "request timed out" : e.message; S.retryAfter = e.retryAfter || 0;
   } finally {
     clearTimeout(to);
     if (gen === S.gen) { S.inflight = false; render(); schedule(); }
@@ -277,17 +297,20 @@ async function poll(full) {
 function schedule() {
   clearTimeout(S.timer);
   if (!S.auto) return;
-  S.timer = setTimeout(() => poll(false), backoffMs(S.failures));
+  S.timer = setTimeout(() => poll(false), pollDelayMs(S.failures, document.hidden, S.retryAfter));
 }
 
 function reset() {                                    // selection changed: abort, clear, full reload
-  S.gen++; if (S.ctrl) S.ctrl.abort(); S.inflight = false; S.map.clear(); S.meta = null; S.latest = null; S.health = null; S.polls = 0;
+  S.gen++; clearTimeout(S.timer); if (S.ctrl) S.ctrl.abort(); S.inflight = false; S.hover = {}; S.map.clear(); S.meta = null; S.latest = null; S.health = null; S.polls = 0;
   save(); writeHash(); render(); poll(true);
 }
 
 function writeHash() { history.replaceState(null, "", "#" + new URLSearchParams({ region: S.region || "", model: S.model || "", range: S.range }).toString()); }
 
-// ------------------------------------------------------------------------------------------------ controls
+// ================================================================================================================
+// Section 3 - polling lifecycle and controls. One poll at a time; selection changes abort the request in flight
+// and bump `gen` so late responses are discarded; the next poll is scheduled only after the previous one settles.
+// ================================================================================================================
 async function init() {
   const saved = load();
   const h = new URLSearchParams(location.hash.slice(1));
@@ -301,6 +324,15 @@ async function init() {
   }
   S.catalog = cat;
   const regions = cat.regions.filter((r) => r.models.length);
+  if (!regions.length) {                       // no Bedrock metrics anywhere: say so, do not poll
+    const errs = cat.regions.filter((r) => r.error).map((r) => r.region + ": " + r.error);
+    S.lastOk = Date.now();
+    setPill(null, "○", "No models");
+    banner("serious", "◆", errs.length ? "Could not list Bedrock metrics (" + errs.join("; ") + ")."
+                                        : "No Bedrock CloudWatch metrics found in " + cat.regions.map((r) => r.region).join(", ") + " (no invocations in the last 2 weeks).");
+    $("#region").disabled = true; $("#model").disabled = true;
+    return;
+  }
   S.region = [h.get("region"), saved.region, cat.default_region].find((r) => regions.some((x) => x.region === r)) || (regions[0] || {}).region;
   fillRegions(regions);
   fillModels(h.get("model") || saved.model);
@@ -335,9 +367,25 @@ function bind() {
   document.querySelectorAll("#ranges button").forEach((b) => b.addEventListener("click", () => { S.range = b.dataset.r; reset(); }));
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
   setInterval(renderStatus, 1000);
+  addEventListener("hashchange", () => {                     // edited URL or back/forward: apply the selection
+    const h = new URLSearchParams(location.hash.slice(1));
+    const r = h.get("range"), g = h.get("region"), m = h.get("model");
+    const reg = S.catalog.regions.find((x) => x.region === g && x.models.length);
+    let changed = false;
+    if (r && RANGES[r] && r !== S.range) { S.range = r; changed = true; }
+    if (reg && g !== S.region) { S.region = g; $("#region").value = g; fillModels(m || S.model); changed = true; }
+    if (m && m !== S.model && S.catalog.regions.find((x) => x.region === S.region).models.some((x) => x.model === m)) { S.model = m; $("#model").value = m; changed = true; }
+    if (changed) reset();
+  });
+  document.addEventListener("visibilitychange", () => {     // hidden: slow down; visible again: refresh now
+    if (!S.auto) return;
+    if (document.hidden) schedule(); else poll(false);
+  });
 }
 
-// ------------------------------------------------------------------------------------------------ status
+// ================================================================================================================
+// Section 4 - status: freshness pill and banners (stale page, source error, missing quota)
+// ================================================================================================================
 function setPill(kind, icon, text, title) {
   const p = $("#fresh"); p.title = title || "";
   const ico = p.querySelector(".ico"); ico.textContent = icon; ico.style.color = kind ? css("--" + kind) : css("--text-muted");
@@ -367,11 +415,15 @@ function renderStatus() {
   if (!h || !h.freshness) { setPill(null, "○", "Connecting"); banner(); return; }
   if (h.freshness === "live") setPill("good", "●", "Live · data " + ago(h.latest_data_age_s) + " old", "latest datapoint " + h.latest_data);
   else setPill(null, "○", h.latest_data ? "Idle · last data " + ago(h.latest_data_age_s) + " ago" : "Idle · no data in 24 h", "Source healthy; no invocations recently (CloudWatch publishes nothing for idle minutes)");
+  const sm = S.meta && S.meta.summary;
   if (S.meta && !S.meta.quotas.tpm) banner("serious", "◆", "No applied TPM/RPM quota matched for this model in Service Quotas; utilization is shown as n/a.");
+  else if (sm && (sm.n_incomplete > 0)) banner("warning", "▲", "CloudWatch returned partial data for " + sm.n_incomplete + " minute(s) in this window; those periods are shown as unavailable, not zero.");
   else banner();
 }
 
-// ------------------------------------------------------------------------------------------------ render
+// ================================================================================================================
+// Section 5 - rendering: summary cards, five charts, data table, footer
+// ================================================================================================================
 function render() {
   document.querySelectorAll("#ranges button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.r === S.range)));
   const [span, res] = RANGES[S.range];
@@ -386,8 +438,12 @@ function render() {
   const resTxt = (res / 60) + "-min buckets";
   const coarse = bs.some((b) => b.granularity_s > 60);
   const peakNote = coarse ? " · older than 15 days: CloudWatch keeps 5-min data, so peaks are 5-min averages" : "";
+  const sm = S.meta.summary || {};
+  const tpmDef = bd === null || bd === undefined
+    ? "CloudWatch EstimatedTPMQuotaUsage (burndown for this model is not documented" + (sm.implied_burndown ? "; implied ≈ " + sm.implied_burndown.toFixed(2) + "×" : "") + ")"
+    : "input + cache-write + output × " + bd;
   chart("#c-tpm", bs, win, {
-    sub: "Tokens per minute counted against the quota (input + cache-write + output × " + bd + "), " + resTxt + peakNote,
+    sub: "Tokens per minute counted against the quota (" + tpmDef + "), " + resTxt + peakNote,
     series: [{ key: "tpm_avg", label: "Average TPM", color: "--series-1" }, { key: "tpm_max", label: "Peak TPM", color: "--series-2" }],
     extra: [["tpm_min", "Minimum TPM", fmtNum], ["tpm_usage_cw_avg", "CloudWatch EstimatedTPMQuotaUsage (avg/min)", fmtNum]],
     ref: qt ? { value: qt, label: "Applied TPM quota " + fmtNum(qt) } : null, fmt: fmtNum,
@@ -398,21 +454,24 @@ function render() {
     extra: [["rpm_min", "Minimum RPM", fmtNum]],
     ref: qr ? { value: qr, label: "Applied RPM quota " + fmtNum(qr) } : null, fmt: fmtNum,
   });
-  const cwRep = bs.some((b) => b.cache_write_reported);
+  // cache-write: drawn only if CloudWatch published the metric in this window (no datapoint is not evidence of 0)
+  const cwRep = sm.cache_write_reported !== undefined ? sm.cache_write_reported : bs.some((b) => b.cache_write_reported);
+  const tokSeries = [{ key: "input_tokens_pm", label: "Input", color: "--series-1" },
+    cwRep ? { key: "cache_write_tokens_pm", label: "Cache-write input", color: "--series-2" } : { key: "__none", label: "Cache-write input: no datapoints published", color: "--series-2", absent: true },
+    { key: "output_tokens_pm", label: "Output", color: "--series-3" }];
+  if (bd !== null && bd !== undefined) tokSeries.push({ key: "output_burndown_pm", label: "Output × burndown (" + bd + ")", color: "--series-4", dash: bd === 1 ? "5 4" : null });
   chart("#c-tok", bs, win, {
-    sub: "Average tokens per minute by type" + (cwRep ? "" : " · cache-write not reported by CloudWatch for this model (shown as 0)"),
-    series: [{ key: "input_tokens_pm", label: "Input", color: "--series-1" }, { key: "cache_write_tokens_pm", label: "Cache-write input", color: "--series-2" },
-             { key: "output_tokens_pm", label: "Output", color: "--series-3" }, { key: "output_burndown_pm", label: "Output × burndown (" + bd + ")", color: "--series-4", dash: bd === 1 ? "5 4" : null }],
-    fmt: fmtNum,
+    sub: "Average tokens per minute by type" + (cwRep ? "" : " · CacheWriteInputTokenCount not published in this window (prompt caching unused or unreported)"),
+    series: tokSeries, fmt: fmtNum,
   });
   chart("#c-util", bs, win, {
-    sub: qt ? "Average usage ÷ applied quota per bucket (peak in tooltip)" : "Applied quota not matched: utilization n/a",
+    sub: qt ? "Quota utilization = average usage ÷ current applied quota (not GPU or serving capacity; throttling is decided on the in-flight reservation, input + max_tokens, which CloudWatch does not publish)" : "Applied quota not matched: utilization n/a",
     series: [{ key: "tpm_util_avg", label: "TPM utilization", color: "--series-1" }, { key: "rpm_util_avg", label: "RPM utilization", color: "--series-2" }],
     extra: [["tpm_util_max", "Peak TPM utilization", fmtPct], ["rpm_util_max", "Peak RPM utilization", fmtPct]],
     fmt: fmtPct, pct: true,
   });
   chart("#c-err", bs, win, {
-    sub: "Count per " + resTxt.replace(" buckets", " bucket") + " · CloudWatch reports 5xx combined (503 not separated)",
+    sub: "Count per " + resTxt.replace(" buckets", " bucket") + " for this model · 429 = InvocationThrottles · 5xx combined (CloudWatch does not separate 503)",
     series: [{ key: "throttles_429", label: "429 throttles", color: "--series-1" }, { key: "server_errors_5xx", label: "Server errors (5xx)", color: "--series-2" },
              { key: "client_errors_4xx", label: "Client errors (4xx)", color: "--series-3" }],
     fmt: fmtNum, integer: true,
@@ -430,21 +489,26 @@ function card(label, value, sub) {
 }
 function renderCards(bs) {
   const el = $("#cards"); el.textContent = "";
-  const lt = S.latest, cur = lt && lt.current, q = (S.meta && S.meta.quotas) || {};
+  const lt = S.latest, cur = lt && lt.current, m = S.meta, q = (m && m.quotas) || {}, sm = (m && m.summary) || null;
   const qt = q.tpm && q.tpm.value, qr = q.rpm && q.rpm.value;
   const when = cur ? "minute ending " + fmtT.format(new Date((cur.ts + cur.granularity_s) * 1000)) + (cur.state === "zero" ? " · no traffic" : "") : "no settled minute";
-  const pk = (k) => bs.reduce((m, b) => (b[k] !== undefined && b[k] !== null && b[k] > m ? b[k] : m), -Infinity);
-  const sum = (k) => bs.reduce((s, b) => s + (b[k] || 0), 0);
-  const tpmPk = pk("tpm_util_max"), rpmPk = pk("rpm_util_max");
+  const has = (v) => v !== null && v !== undefined;
+  const ae = m && m.account_errors;
+  const acct = ae && !ae.error ? " · all models in region: " + fmtNum(ae.throttles_429) : "";
+  const hist = (k) => { const h = m && m.quota_history && m.quota_history[k];
+    if (!h) return ""; if (!h.available) return " · change history unavailable";
+    const ch = h.requests.filter((r) => r.status === "APPROVED" || r.status === "CASE_CLOSED");
+    return ch.length ? " · changed " + fmtD.format(new Date(Math.max(...ch.map((r) => r.last_updated || r.created)) * 1000)) : " · no increase requests"; };
   el.append(
-    card("Current TPM quota usage", cur ? fmtNum(cur.tpm_usage) : "—", when),
-    card("Applied TPM quota", qt ? fmtNum(qt) : "n/a", q.tpm ? q.tpm.code + " · " + q.scope : "no quota matched"),
-    card("TPM utilization", cur && qt ? fmtPct(cur.tpm_util) : "n/a", isFinite(tpmPk) ? "peak in window " + fmtPct(tpmPk) : ""),
+    card("Current TPM quota usage", cur && has(cur.tpm_usage) ? fmtNum(cur.tpm_usage) : "—", cur && !has(cur.tpm_usage) ? when + " · not published" : when),
+    card("Applied TPM quota", qt ? fmtNum(qt) : "n/a", q.tpm ? q.tpm.code + " · " + q.scope + " · current value" + hist("tpm") : "no quota matched"),
+    card("TPM utilization", cur && qt && has(cur.tpm_util) ? fmtPct(cur.tpm_util) : "n/a", sm && has(sm.tpm_util_max) ? "peak in window " + fmtPct(sm.tpm_util_max) : ""),
     card("Current RPM", cur ? fmtNum(cur.rpm) : "—", when),
-    card("Applied RPM quota", qr ? fmtNum(qr) : "n/a", q.rpm ? q.rpm.code + " · " + q.scope : "no quota matched"),
-    card("RPM utilization", cur && qr ? fmtPct(cur.rpm_util) : "n/a", isFinite(rpmPk) ? "peak in window " + fmtPct(rpmPk) : ""),
-    card("429 throttles", bs.length ? fmtNum(sum("throttles_429")) : "—", "total in window"),
-    card("503 errors", "n/a", bs.length ? "not reported separately · all 5xx in window: " + fmtNum(sum("server_errors_5xx")) : "not reported separately"),
+    card("Applied RPM quota", qr ? fmtNum(qr) : "n/a", q.rpm ? q.rpm.code + " · " + q.scope + " · current value" + hist("rpm") : "no quota matched"),
+    card("RPM utilization", cur && qr ? fmtPct(cur.rpm_util) : "n/a", sm && has(sm.rpm_util_max) ? "peak in window " + fmtPct(sm.rpm_util_max) : ""),
+    card("429 throttles", sm && has(sm.throttles_429) ? fmtNum(sm.throttles_429) : "—", "this model, window" + acct),
+    card("503 errors", "n/a", "not separable in CloudWatch · all 5xx in window: " + (sm && has(sm.server_errors_5xx) ? fmtNum(sm.server_errors_5xx) : "—")
+      + (ae && !ae.error ? " (all models: " + fmtNum(ae.server_errors_5xx) + ")" : "")),
   );
   const ld = lt && lt.latest_data;
   if (ld) el.append(card("Latest data", fmtT.format(new Date((ld.ts + ld.granularity_s) * 1000)), fmtD.format(new Date(ld.ts * 1000)) + " · " + fmtNum(ld.rpm) + " RPM"));
@@ -474,7 +538,7 @@ function chart(sel, bs, win, o) {
   const leg = box.querySelector(".legend"); leg.textContent = "";
   for (const s of o.series) {
     const sp = document.createElement("span");
-    const k = el("svg", { width: 16, height: 8 }); el("line", { x1: 0, y1: 4, x2: 16, y2: 4, stroke: css(s.color), "stroke-width": 2, "stroke-dasharray": s.dash || "" }, k);
+    const k = el("svg", { width: 16, height: 8 }); el("line", { x1: 0, y1: 4, x2: 16, y2: 4, stroke: s.absent ? css("--border") : css(s.color), "stroke-width": 2, "stroke-dasharray": s.absent ? "1 3" : (s.dash || "") }, k);
     sp.append(k, document.createTextNode(s.label)); leg.appendChild(sp);
   }
   const W = Math.max(320, plot.clientWidth || box.clientWidth - 28), H = 210, M = { l: 52, r: 112, t: 10, b: 24 };
@@ -500,7 +564,7 @@ function chart(sel, bs, win, o) {
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": box.querySelector("h2").textContent });
   plot.appendChild(svg);
   // pending / missing bands (missing data is never drawn as zero)
-  for (const b of bs) if (b.state === "pending" || b.state === "missing") el("rect", { x: X(b.ts), y: M.t, width: Math.max(1, X(b.ts + win.res) - X(b.ts)), height: ih, fill: css("--band") }, svg);
+  for (const b of bs) if (b.state === "pending" || b.state === "missing" || b.state === "incomplete") el("rect", { x: X(b.ts), y: M.t, width: Math.max(1, X(b.ts + win.res) - X(b.ts)), height: ih, fill: css("--band") }, svg);
   // grid + y axis
   const ga = el("g", { class: "axis" }, svg);
   for (let i = 0; i <= nT; i++) {
@@ -553,6 +617,7 @@ function chart(sel, bs, win, o) {
   const show = (i) => {
     if (!bs.length) return;
     idx = Math.max(0, Math.min(bs.length - 1, i));
+    S.hover[sel] = bs[idx].ts;
     const b = bs[idx], cx = X(mid(b));
     cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
     tip.textContent = "";
@@ -578,17 +643,19 @@ function chart(sel, bs, win, o) {
     }
     if (refOn) { const r = document.createElement("div"); r.className = "x"; r.textContent = o.ref.label; tip.appendChild(r); }
     const st = document.createElement("div"); st.className = "x";
-    st.textContent = b.state === "pending" ? "Pending: CloudWatch has not published this period yet (not zero)"
+    st.textContent = b.state === "incomplete" ? "Unavailable: CloudWatch returned partial data for this period (not zero)"
+      : b.state === "pending" ? "Pending: CloudWatch has not published this period yet (not zero)"
       : b.state === "missing" ? "Missing: no record for this period (not zero)"
       : b.state === "zero" ? "Zero usage: no invocations (CloudWatch publishes nothing for idle minutes)"
       : b.n_data + " of " + (b.n_data + b.n_zero) + " minutes with invocations" + (b.n_pending ? " · " + b.n_pending + " pending" : "") + (b.granularity_s > 60 ? " · 5-min source data" : "");
     tip.appendChild(st);
     tip.style.display = "block";
     const px = (cx / W) * plot.clientWidth, tw = tip.offsetWidth;
-    tip.style.left = (px + 14 + tw > plot.clientWidth ? px - tw - 14 : px + 14) + "px";
+    const left = px + 14 + tw > plot.clientWidth ? px - tw - 14 : px + 14;
+    tip.style.left = Math.max(0, Math.min(left, plot.clientWidth - tw)) + "px";   // never outside the chart card
     tip.style.top = "6px";
   };
-  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); };
+  const hide = () => { delete S.hover[sel]; tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); };
   const nearest = (ev) => {
     const r = svg.getBoundingClientRect(), x = ((ev.clientX - r.left) / r.width) * W;
     const t = x0 + ((x - M.l) / iw) * (x1 - x0);
@@ -600,6 +667,10 @@ function chart(sel, bs, win, o) {
   hit.addEventListener("focus", () => show(idx < 0 ? bs.length - 1 : idx));
   hit.addEventListener("blur", hide);
   hit.addEventListener("keydown", (ev) => { if (ev.key === "ArrowLeft") { show(idx - 1); ev.preventDefault(); } if (ev.key === "ArrowRight") { show(idx + 1); ev.preventDefault(); } });
+  if (S.hover[sel] !== undefined) {               // a refresh redraws the chart: keep the readout on the same bucket
+    const i = bs.findIndex((b) => b.ts === S.hover[sel]);
+    if (i >= 0) show(i);
+  }
 }
 
 function renderTable(bs) {

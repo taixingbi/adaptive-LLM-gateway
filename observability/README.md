@@ -1,113 +1,93 @@
 # Bedrock Observability (local dashboard)
 
-A local, read-only dashboard of Amazon Bedrock quota usage per model and region, for the personal research account
+A local, read-only dashboard of Amazon Bedrock **quota usage** per model and region, for the personal research account
 (751605536513).
 
 ```
-bash observability/start_dashboard.sh        # http://localhost:8080
+bash observability/start_dashboard.sh        # http://localhost:8080   (OPEN_BROWSER=0 to skip opening a browser)
 ```
 
 ```
-CloudWatch AWS/Bedrock (+ Service Quotas, Bedrock model catalog)
-        ↓  boto3, read-only, profile research-admin
-server.py  (127.0.0.1:8080, Python stdlib HTTP server)
-        ↓  JSON
-dashboard.html  (one self-contained file: HTML + CSS + JS, no CDN, no build)
+CloudWatch AWS/Bedrock + Service Quotas + Bedrock model catalog     (read-only, profile research-admin)
+        ↓  cloudwatch_reader.py   caching, discovery, error classification
+        ↓  metrics.py             definitions, aggregation, summaries
+server.py   127.0.0.1:8080, Python stdlib HTTP server, JSON API
+        ↓
+dashboard.html   one self-contained file (HTML + CSS + JS), no framework, no CDN, no build
 ```
 
-## Data source: CloudWatch, not DynamoDB
-
-The original spec asked to reuse an existing DynamoDB metrics table. No such table exists in the account: the only
-table is `tiny-mipp-jobs` (another project's provisioning log), and the gateway's Terraform tables were never
-deployed. On 2026-12-19 the owner decided to read the same metrics from CloudWatch, where Bedrock publishes them.
-Nothing was created in AWS, and no IAM changed. The reader sits behind a small interface (`minutes`, `models`,
-`quotas`, `latest`), so a DynamoDB reader can replace `cloudwatch_reader.py` later.
-
-AWS calls (all reads): `sts:GetCallerIdentity`, `cloudwatch:ListMetrics`, `cloudwatch:GetMetricData`,
-`servicequotas:ListServiceQuotas`, `bedrock:ListFoundationModels`. The dashboard never calls Bedrock inference.
-
-## Metrics
-
-| Field | Source |
+| Document | Contents |
 |---|---|
-| RPM | `Invocations` per minute |
-| Input / output tokens | `InputTokenCount`, `OutputTokenCount` |
-| Cache-write input tokens | `CacheWriteInputTokenCount`. Bedrock publishes it only when prompt caching is used, so "not reported" counts as 0. |
-| TPM quota usage | `Input + CacheWrite + Output × BurndownRate` (computed) |
-| CloudWatch estimate | `EstimatedTPMQuotaUsage`, shown as a cross-check |
-| Burndown rate | 5 for Anthropic Claude 3.7 and later; 1 for every other model |
-| Applied TPM / RPM quota | Service Quotas, matched by exact name: `<scope> model inference tokens/requests per minute for <Provider> <Model>`, where scope comes from the id prefix (`us.` gives Cross-region, `global.` gives Global cross-region, no prefix gives On-demand) |
-| 429 throttles | `InvocationThrottles` |
-| Server errors | `InvocationServerErrors`. CloudWatch reports 5xx combined, so 503s cannot be shown separately (the 503 card says so). |
-| Client errors | `InvocationClientErrors` |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Responsibilities, the data-reader contract, a future DynamoDB reader, concurrency, security and CSP |
+| [docs/METRIC_DEFINITIONS.md](docs/METRIC_DEFINITIONS.md) | Every metric with its AWS source, the burndown table, zero/pending/incomplete states, quotas, 429 vs 5xx |
+| [docs/COST_ANALYSIS.md](docs/COST_ANALYSIS.md) | CloudWatch cost for 24 h, 7 days and 30 days of use, and refresh vs publication frequency |
 
-TPM quota usage is the consumption counted after a request finishes. It is not the reservation held while a request
-is in flight (input + max_tokens), and it is not the configured limit; the applied quota is drawn as its own reference
-line.
+## Why CloudWatch, not DynamoDB
 
-Each model uses its account-wide series (`ModelId` dimension only); the `ProjectId` breakdown is ignored.
+The original spec asked to reuse an existing DynamoDB metrics table. None exists in the account: the only table is
+`tiny-mipp-jobs`, another project's job log. On 2026-12-19 the owner chose to read the same metrics from CloudWatch.
+The API depends only on a small reader contract, so a future `CloudWatch → Lambda → DynamoDB` pipeline can replace
+`cloudwatch_reader.py` without touching the frontend (see ARCHITECTURE.md). That pipeline is not implemented or
+deployed.
 
-## Aggregation
+## What it shows
 
-| Range | Window | Bucket |
-|---|---|---|
-| 15m | 15 minutes | 1 minute |
-| 1h | 1 hour (default) | 1 minute |
-| 1d | 24 hours | 5 minutes |
-| 1w | 7 days | 30 minutes |
-| 1m | 30 days | 1 hour |
+| Item | Notes |
+|---|---|
+| Header | Region and model/inference-profile selectors, auto-refresh, last-updated time, freshness pill (Live, Idle, Stale, Source error) |
+| Ranges | 15m and 1h in 1-min buckets, 1d in 5-min, 1w in 30-min, 1m in 1-h. Times in America/New_York; UTC inside. |
+| Cards | Current TPM usage, applied TPM quota (with change history), TPM utilization (and peak), current RPM, applied RPM quota, RPM utilization, 429 throttles (this model and all models in the region), 503 (n/a, with the combined 5xx count) |
+| Charts | TPM (average, peak, quota line); RPM (average, peak, quota line); token composition (input, cache-write, output, output × burndown); quota utilization; errors (429, 5xx, 4xx) |
+| Interaction | Crosshair tooltip on hover or arrow keys, which survives refreshes. Light and dark mode. Responsive layout. Data table view. |
 
-Each bucket keeps the average, maximum and minimum of the one-minute TPM and RPM. A bucket is never the sum of its
-minute TPMs. Token composition is the average tokens per minute. Error counts are summed. The one-minute records are
-unchanged (`/api/metrics?...&raw=1`).
+Key definitions:
 
-CloudWatch keeps 1-minute data for 15 days, so the 30-day range uses 5-minute data for its first 15 days. In those
-hours the peak is the highest 5-minute average, which can be lower than the true one-minute peak; the chart subtitle
-says so.
-
-## Zero, missing and stale
-
-- **Zero:** CloudWatch publishes nothing for a minute without invocations. A minute more than 5 minutes old with no
-  datapoint is recorded as zero usage.
-- **Pending:** a newer minute with no datapoint is pending, not zero. It shows as a grey band, with no line.
-- **Revisions:** each poll re-reads the last 15 minutes. A late CloudWatch correction replaces the earlier value,
-  deduplicated by (model, region, timestamp) on both server and client.
-- **Freshness pill:**
-  - *Live*: data in the last ~6 minutes.
-  - *Idle*: the source is healthy but there is no recent traffic.
-  - *Stale*: no successful update for more than 30 s; a warning banner appears.
-  - *Source error*: CloudWatch could not be read.
-
-## Polling
-
-The page polls every 10 s, re-requesting only from the newest bucket minus 15 minutes. Polls never overlap: one
-request at a time, and the next poll is scheduled only after the previous one finishes. Each poll times out after
-20 s. After a failure the interval backs off (10, 20, 40, 60 s) and polling resumes on its own. Region, model and range
-are kept in the URL and in localStorage. On the server, finished minutes older than 15 minutes are cached, and the
-recent window is cached for 20 s, so a 10-s poll costs at most about 3 CloudWatch reads per minute (8 metrics each).
+- **TPM quota usage** = input + cache-write + output × burndown. This is consumption at the end of each request: not the
+  in-flight reservation (input + max_tokens) that drives throttling, and not the limit.
+- **Burndown rates** come only from AWS documentation. An undocumented model, such as a new Claude, uses CloudWatch's
+  `EstimatedTPMQuotaUsage`, and the dashboard reports the rate that estimate implies.
+- **Quota utilization** is not GPU or serving-capacity utilization.
+- **Missing data is never drawn as zero.** Periods not yet published, or returned partially by CloudWatch, are grey
+  bands. Zero is inferred only from a complete response for a period more than 5 minutes old.
+- **503 cannot be counted:** CloudWatch reports all 5xx combined.
 
 ## API
 
 | Endpoint | |
 |---|---|
-| `GET /` | dashboard.html |
-| `GET /api/models` | regions, model ids, active in last 3 h, burndown rate |
-| `GET /api/metrics?model&region&start&end&resolution[&raw=1]` | buckets (start/end: epoch s or ISO with an offset; resolution: 60/300/1800/3600 or 15m/1h/1d/1w/1m) |
-| `GET /api/latest?model&region` | latest minute with data, and the latest settled minute |
-| `GET /api/health[?model&region]` | identity and account check, source status, data freshness |
+| `GET /` | dashboard.html, with a hash-based CSP |
+| `GET /api/models` | Regions, model ids, active in the last 3 h, burndown rate and source |
+| `GET /api/metrics?model&region&start&end&resolution[&window_start][&raw=1]` | Buckets for [start, end). With `window_start`, also `summary`, `account_errors` and `quota_history` for the whole window. Times are epoch seconds or ISO with an offset; resolution is 60/300/1800/3600 or 15m/1h/1d/1w/1m. |
+| `GET /api/latest?model&region` | Latest minute with data, and the latest settled minute |
+| `GET /api/health[?model&region]` | Identity and account check, freshness, last source error, AWS call counters |
 
-Errors: 400 for bad parameters, 502 when CloudWatch is unavailable, 403 for a foreign `Host` header (DNS-rebinding
-guard). The server binds 127.0.0.1 only, and credentials never reach the browser. On startup it refuses any account
-other than 751605536513 and refuses root credentials.
+Errors: 400 for bad parameters; 502 when the source is unavailable (`kind`: `credentials`, `network`,
+`access_denied`, `source`); 503 with `Retry-After: 30` when AWS throttles; 403 for a foreign `Host` header. The
+endpoints and fields from the first version are unchanged; `window_start`, `summary`, `account_errors`,
+`quota_history`, `kind` and the `incomplete` state are additions.
+
+## Safety
+
+- Read-only. The reader refuses to create any client outside cloudwatch, sts, service-quotas and bedrock, so it cannot
+  create `bedrock-runtime` and cannot invoke a model.
+- Credentials stay on the server. It refuses root credentials and accounts other than 751605536513.
+- Binds 127.0.0.1 only. There is no authentication, so never expose it.
 
 ## Tests
 
 ```
-python3 -m pytest -q observability/tests                                   # offline, synthetic fixtures
-OBS_LIVE=1 python3 -m pytest -q observability/tests/test_live.py           # read-only, real CloudWatch records
+python3 -m pytest -q observability/tests                                    # offline, synthetic fixtures (78 tests)
+OBS_LIVE=1 python3 -m pytest -q observability/tests/test_live.py            # read-only, real CloudWatch (~$0.001)
 ```
 
-The offline tests cover: burndown rates, TPM and RPM utilization, quota matching, zero vs pending, aggregation for all
-five ranges, pagination, incremental reads, revisions, 5-minute retention, API validation and errors, the host guard,
-the client merge/dedupe/backoff logic (run in node), and a headless-Chrome render. The live tests use real P3.1 Nova
-Micro records (Dec 14, 2026): the computed TPM usage matches CloudWatch's `EstimatedTPMQuotaUsage` within 2%.
+The tests cover:
+
+- **Metrics:** definitions, the burndown table, quota matching, all five ranges, aggregation (average, peak and
+  minimum kept; a bucket is never a sum of minute TPMs), and zero, pending and incomplete data.
+- **Reader:** pagination, incremental reads and revisions, 5-min retention, thread safety, bounded memory, and
+  steady-state CloudWatch cost.
+- **Failures:** expired credentials, throttling, root identity, empty catalogs, missing quotas, partial responses, and
+  concurrent tabs.
+- **Security:** the CSP hashes, the Host guard, and that no inference client can be created.
+- **Frontend:** the browser polling logic in node (merge and dedupe, backoff, hidden-tab delay), and a real render in
+  headless Chrome.
